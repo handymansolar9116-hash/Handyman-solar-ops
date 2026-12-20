@@ -1,9 +1,12 @@
+import { requireViewer } from "@/lib/viewer";
 import { jsonError, jsonOk, readJson } from "@/lib/http";
 import { addEnrollment } from "@/lib/operations";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
+  const viewer = await requireViewer(request);
+  if (viewer instanceof Response) return viewer;
   try {
     const body = await readJson<{
       cohortId: string;

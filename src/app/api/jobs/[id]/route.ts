@@ -1,3 +1,4 @@
+import { requireViewer } from "@/lib/viewer";
 import { jsonError, jsonOk, readJson } from "@/lib/http";
 import { updateJob } from "@/lib/operations";
 import type { InstallationJob, JobMilestoneKey } from "@/lib/types";
@@ -8,6 +9,8 @@ export async function PATCH(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const viewer = await requireViewer(request);
+  if (viewer instanceof Response) return viewer;
   try {
     const { id } = await context.params;
     const patch = await readJson<

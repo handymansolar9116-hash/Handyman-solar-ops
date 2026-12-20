@@ -1,3 +1,4 @@
+import { requireViewer } from "@/lib/viewer";
 import { generateAssistant } from "@/lib/assistant";
 import { jsonError, jsonOk, readJson } from "@/lib/http";
 import { getDealBundle } from "@/lib/operations";
@@ -12,6 +13,8 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) {
+  const viewer = await requireViewer(request);
+  if (viewer instanceof Response) return viewer;
   const limit = await enforceRateLimit(clientBucket(request, "assistant"), 20, 60);
   if (!limit.ok) {
     return jsonError("Too many assistant requests. Please wait a minute and try again.", 429);
