@@ -1,16 +1,26 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
+import type { CameraPreset } from "@/components/ThreeOffice";
 import { ENTITIES, SALES_REPS } from "@/lib/constants";
 import { formatMyr } from "@/lib/format";
 import { deskStats, OFFICE_ROLES, roleQueue, withSalesRep, type OfficeRole } from "@/lib/office";
 import type { Deal, OfficeRoleId, SalesRepId } from "@/lib/types";
 
+const ThreeOffice = dynamic(
+  () => import("@/components/ThreeOffice").then((mod) => mod.ThreeOffice),
+  { ssr: false },
+);
+
 export default function VirtualOfficePage() {
   const { data, refresh, loading } = useAppData();
   const [selected, setSelected] = useState<OfficeRoleId | null>(null);
+  const [view, setView] = useState<"3d" | "2d">("3d");
+  const [preset, setPreset] = useState<CameraPreset>("overview");
+  const [presetTick, setPresetTick] = useState(0);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -32,20 +42,69 @@ export default function VirtualOfficePage() {
   const queue = role ? roleQueue(data.store, role.id) : null;
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-3 md:space-y-5">
       <div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
           Handyman Group Sdn Bhd
         </p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Virtual Office</h1>
-        <p className="mt-1 text-sm text-[var(--muted)]">
+        <p className="mt-1 hidden text-sm text-[var(--muted)] md:block">
           Live C-level and sales floor, wired to the solar-ops CRM. Tap a desk to open its queue.
         </p>
       </div>
 
-      <OfficeWing title="Executive Suite" roles={desks.filter((item) => item.role.wing === "executive")} onOpen={setSelected} />
-      <OfficeWing title="C-Suite Wing" roles={desks.filter((item) => item.role.wing === "csuite")} onOpen={setSelected} />
-      <OfficeWing title="Sales Floor" roles={desks.filter((item) => item.role.wing === "sales")} onOpen={setSelected} />
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={`btn ${view === "3d" ? "btn-primary" : "btn-ghost"}`} onClick={() => setView("3d")}>
+          3D Office
+        </button>
+        <button type="button" className={`btn ${view === "2d" ? "btn-primary" : "btn-ghost"}`} onClick={() => setView("2d")}>
+          2D Floorplan
+        </button>
+      </div>
+
+      {view === "3d" ? (
+        <div className="space-y-3">
+          <div className="flex flex-wrap gap-2">
+            {(
+              [
+                ["overview", "Overview"],
+                ["executive", "Executive Suite"],
+                ["csuite", "C-Suite"],
+                ["sales", "Sales Floor"],
+              ] as Array<[CameraPreset, string]>
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                className={`btn whitespace-nowrap ${preset === id ? "btn-gold" : "btn-ghost"}`}
+                onClick={() => {
+                  setPreset(id);
+                  setPresetTick((value) => value + 1);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <ThreeOffice
+            desks={desks}
+            selectedId={selected}
+            preset={preset}
+            presetTick={presetTick}
+            onSelect={setSelected}
+            onUnavailable={() => setView("2d")}
+          />
+          <p className="text-xs text-[var(--muted)]">
+            Drag to orbit, pinch or scroll to zoom. Tap a desk or label to open its live queue.
+          </p>
+        </div>
+      ) : (
+        <>
+          <OfficeWing title="Executive Suite" roles={desks.filter((item) => item.role.wing === "executive")} onOpen={setSelected} />
+          <OfficeWing title="C-Suite Wing" roles={desks.filter((item) => item.role.wing === "csuite")} onOpen={setSelected} />
+          <OfficeWing title="Sales Floor" roles={desks.filter((item) => item.role.wing === "sales")} onOpen={setSelected} />
+        </>
+      )}
 
       {role && queue ? (
         <RoleDrawer

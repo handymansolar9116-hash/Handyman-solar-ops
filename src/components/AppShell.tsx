@@ -84,7 +84,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {sample ? (
+      {sample && !pathname.startsWith("/virtual-office") ? (
         <div className="mx-auto max-w-7xl px-4 pt-4">
           <div className="card flex flex-col gap-2 px-3 py-2.5 md:flex-row md:items-center md:justify-between md:px-4 md:py-3">
             <p className="text-xs md:text-sm">
