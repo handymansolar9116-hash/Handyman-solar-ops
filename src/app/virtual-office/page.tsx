@@ -21,6 +21,21 @@ export default function VirtualOfficePage() {
   const [view, setView] = useState<"3d" | "2d">("3d");
   const [preset, setPreset] = useState<CameraPreset>("overview");
   const [presetTick, setPresetTick] = useState(0);
+  const [workforce, setWorkforce] = useState<{ averageScore: number; fieldCrew: number; onSite: number; mode: string } | null>(null);
+
+  useEffect(() => {
+    void fetch("/api/pms/overview")
+      .then((response) => response.json())
+      .then((json) =>
+        setWorkforce({
+          averageScore: json.summary?.averageScore ?? 0,
+          fieldCrew: json.summary?.fieldCrew ?? 0,
+          onSite: json.gps?.onSite ?? 0,
+          mode: json.mode ?? "preview",
+        }),
+      )
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -140,6 +155,7 @@ export default function VirtualOfficePage() {
           deals={data.store.deals.map(withSalesRep)}
           onClose={() => setSelected(null)}
           onAssigned={refresh}
+          workforce={workforce}
         />
       ) : null}
     </div>
@@ -218,12 +234,14 @@ function RoleDrawer({
   deals,
   onClose,
   onAssigned,
+  workforce,
 }: {
   role: OfficeRole;
   queue: ReturnType<typeof roleQueue>;
   deals: Deal[];
   onClose: () => void;
   onAssigned: () => Promise<void>;
+  workforce: { averageScore: number; fieldCrew: number; onSite: number; mode: string } | null;
 }) {
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(12,35,64,0.35)] p-0 md:items-stretch md:justify-end">
@@ -248,6 +266,26 @@ function RoleDrawer({
             Open handoffs
           </Link>
         </div>
+
+        {(role.id === "ceo" || role.id === "coo" || role.id === "cto") && workforce ? (
+          <div className="mt-4 rounded-2xl bg-[var(--paper)] p-4 text-sm">
+            <p className="font-semibold">PMS & on-site workforce</p>
+            <p>
+              {workforce.mode === "live" ? "Live Supabase PMS" : "PMS preview"} · average {workforce.averageScore}
+            </p>
+            <p>
+              Field crew {workforce.fieldCrew} · on site now {workforce.onSite}
+            </p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <Link href="/pms" className="btn btn-ghost">
+                Open PMS
+              </Link>
+              <Link href="/field-map" className="btn btn-ghost">
+                Open field map
+              </Link>
+            </div>
+          </div>
+        ) : null}
 
         {role.id === "cfo" || role.id === "ceo" ? (
           <div className="mt-4 grid gap-2">

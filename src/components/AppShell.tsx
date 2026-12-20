@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Building2,
+  ClipboardCheck,
   LayoutDashboard,
   Building,
+  MapPinned,
   SunMedium,
   Workflow,
 } from "lucide-react";
@@ -21,6 +23,8 @@ const NAV = [
   { href: "/virtual-office", label: "Office", icon: Building },
   { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/operations", label: "Operations", icon: Activity },
+  { href: "/pms", label: "PMS", icon: ClipboardCheck },
+  { href: "/field-map", label: "Field", icon: MapPinned },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -28,12 +32,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { entity, setEntity, data } = useAppData();
   const sample = data?.store.usingSampleData;
 
-  if (pathname.startsWith("/capture")) {
+  if (pathname.startsWith("/capture") || pathname.startsWith("/field-gps")) {
     return <>{children}</>;
   }
 
   return (
-    <div className="min-h-screen pb-24 md:pb-8">
+    <div className="min-h-screen pb-36 md:pb-8">
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[rgba(244,239,230,0.92)] backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-3">
@@ -102,7 +106,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-7xl px-4 py-5">{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--line)] bg-[rgba(255,253,248,0.96)] px-2 py-2 md:hidden">
-        <div className="grid grid-cols-5 gap-1">
+        <div className="grid grid-cols-4 gap-1">
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
@@ -111,7 +115,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-2xl px-2 py-2 text-[11px] font-semibold",
+                  "flex min-w-[4.4rem] flex-col items-center gap-1 rounded-2xl px-2 py-2 text-[11px] font-semibold",
                   active ? "bg-[var(--navy)] text-white" : "text-[var(--muted)]",
                 )}
               >

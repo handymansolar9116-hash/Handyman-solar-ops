@@ -3,11 +3,34 @@
 import Link from "next/link";
 import { ENTITIES } from "@/lib/constants";
 import { formatKwp, formatMyr, isOverdue } from "@/lib/format";
+import { useEffect, useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
 import { EntityRevenueChart, PipelineStageChart } from "@/components/DashboardCharts";
 
 export default function DashboardPage() {
   const { data, loading, error, entity } = useAppData();
+  const [workforce, setWorkforce] = useState<{
+    mode: string;
+    averageScore: number;
+    fieldCrew: number;
+    onSite: number;
+    safetyViolations: number;
+  } | null>(null);
+
+  useEffect(() => {
+    void fetch("/api/pms/overview")
+      .then((response) => response.json())
+      .then((json) =>
+        setWorkforce({
+          mode: json.mode,
+          averageScore: json.summary?.averageScore ?? 0,
+          fieldCrew: json.summary?.fieldCrew ?? 0,
+          onSite: json.gps?.onSite ?? 0,
+          safetyViolations: json.summary?.safetyViolations ?? 0,
+        }),
+      )
+      .catch(() => undefined);
+  }, []);
 
   if (loading && !data) {
     return <p className="text-sm text-[var(--muted)]">Loading group dashboard…</p>;
@@ -61,6 +84,19 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
+
+      {workforce ? (
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi
+            label="PMS average"
+            value={String(workforce.averageScore)}
+            hint={workforce.mode === "live" ? "Live Handyman-PMS" : "PMS preview mode"}
+          />
+          <Kpi label="Field crew" value={String(workforce.fieldCrew)} hint="PMS field roles" />
+          <Kpi label="On site now" value={String(workforce.onSite)} hint="Live GPS inside geofence" />
+          <Kpi label="Safety alerts" value={String(workforce.safetyViolations)} hint="Open PMS safety records" />
+        </section>
+      ) : null}
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <Kpi label="Weighted pipeline" value={formatMyr(kpis.weightedPipelineMyr, true)} hint="Stage-probability adjusted" />

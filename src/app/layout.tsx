@@ -18,6 +18,7 @@ export const metadata: Metadata = {
   title: "Handyman Group Solar Ops CRM",
   description:
     "AI automation CRM and operations dashboard for Handyman Group, MagGen Energy, Genesis Solar, and Dr. Solar.",
+  manifest: "/manifest.webmanifest",
 };
 
 export default function RootLayout({

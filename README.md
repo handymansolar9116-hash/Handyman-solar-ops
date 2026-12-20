@@ -20,6 +20,8 @@ Production-ready AI automation CRM and operations dashboard for **Handyman Group
 - Follow-up assistant for WhatsApp, email, RFQ checklists, and O&M reminders (rule-based by default, optional LLM with explicit opt-in and redacted context)
 - Website lead capture at `/capture` and authenticated `POST /api/leads/intake` for Facebook, TikTok, Zapier, Make, and n8n
 - Virtual Office at `/virtual-office` with live C-suite and sales-rep desks wired to CRM data
+- PMS & workforce at `/pms`, with preview scores until Handyman-PMS Supabase secrets are added
+- Live field map at `/field-map` and phone GPS check-in at `/field-gps`
 - Installation jobs, O&M contracts / renewal alerts, and Dr. Solar academy cohorts
 - Sample Malaysian solar data, clearly badged, with reset and clear actions
 - Mobile layout for iPhone review
@@ -60,6 +62,12 @@ The first request seeds the CRM document if the database is empty. Local develop
 Open `/capture` for the public enquiry form. Website submissions post to `/api/leads/capture`, auto-route, and save in Postgres.
 
 Ad platforms and automation tools should `POST /api/leads/intake` with `Authorization: Bearer <token>`. The token is the `SOLAR_OPS_LEAD_WEBHOOK_TOKEN` app secret. Copy it from the Secrets card; it is never stored in the repository.
+
+## Handyman-PMS and field GPS
+
+`/pms` reads Handyman-PMS through `PMS_SUPABASE_URL` and `PMS_SUPABASE_SERVICE_ROLE_KEY`. Those values stay on the server. Until they are set, the page runs in PMS Preview Mode.
+
+Field crews check in at `/field-gps`. Background trackers can `POST /api/gps/ping` with `Authorization: Bearer <FIELD_GPS_WEBHOOK_TOKEN>`. OwnTracks should use the employee code as the tracker id. GPS pings are stored in relational tables, not in the CRM JSON document.
 
 ## Optional LLM assistant
 

@@ -3,7 +3,7 @@ import { requireIdentity } from "../cursor/identity";
 
 export async function middleware(request: Request) {
   const pathname = new URL(request.url).pathname;
-  if (pathname === "/api/leads/intake") {
+  if (pathname === "/api/leads/intake" || pathname === "/api/gps/ping") {
     return NextResponse.next();
   }
   if (pathname.startsWith("/api/")) {

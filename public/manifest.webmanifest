@@ -1,0 +1,9 @@
+{
+  "name": "Handyman Field GPS",
+  "short_name": "Field GPS",
+  "start_url": "/field-gps",
+  "display": "standalone",
+  "background_color": "#f4efe6",
+  "theme_color": "#0c2340",
+  "description": "Check in and share live GPS for Handyman Group field crews."
+}

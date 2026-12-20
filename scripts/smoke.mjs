@@ -29,6 +29,31 @@ const health = await req("/api/health");
 assert(health.ok === true, "health check failed");
 assert(health.deals > 0, "expected seeded deals");
 
+const pms = await req("/api/pms/overview");
+assert(pms.summary.fieldCrew > 0, "PMS overview should include field crew");
+assert(Array.isArray(pms.employees) && pms.employees.length > 0, "PMS overview should include a roster");
+
+const ping = await req("/api/gps/ping", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    workerId: "pms-hg-01",
+    employeeCode: "HG-1042",
+    fullName: "Hafiz Ismail",
+    entityId: "handyman",
+    assignedSiteId: "site-shah-alam",
+    lat: 3.0733,
+    lng: 101.5185,
+    accuracyMeters: 7,
+    batteryPct: 81,
+  }),
+});
+assert(ping.ok === true, "GPS ping should be accepted");
+assert(ping.worker.status === "on_site", "a ping at the site center should be on site");
+
+const workers = await req("/api/gps/workers");
+assert(workers.workers.some((row) => row.workerId === "pms-hg-01"), "GPS workers should include the checked-in crew");
+
 const boot = await req("/api/bootstrap?entity=all");
 assert(boot.kpis.combinedTargetMyr === 35_000_000, "group target should be RM35M");
 assert(boot.entities.length === 4, "expected four entities");
