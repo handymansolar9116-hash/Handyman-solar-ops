@@ -26,8 +26,8 @@ Production-ready AI automation CRM and operations dashboard for **Handyman Group
 
 - Next.js App Router, TypeScript, Tailwind CSS
 - API routes under `src/app/api`
-- Local JSON repository in `src/lib/store.ts` (`data/crm-store.json`)
-- Repository interface ready to swap for Supabase / Postgres
+- Postgres repository in `src/lib/store.ts`, with local PGlite when `DATABASE_URL` is unset
+- Published hosting uses the app Postgres database declared in `cursor-app.json`
 
 ## Setup
 
@@ -51,7 +51,7 @@ Smoke tests (app must already be running):
 npm run smoke
 ```
 
-The first request seeds `data/crm-store.json` if the file is missing. That folder is gitignored so live edits stay on the machine running the app.
+The first request seeds the CRM document if the database is empty. Local development stores that data in `.pglite/`, which is gitignored. Published hosting keeps the same records in the app Postgres database.
 
 ## Optional LLM assistant
 
@@ -78,7 +78,7 @@ Rules are stored with the CRM data and can be edited in **Automation**.
 
 ## Persistence and Supabase migration
 
-v1 uses a JSON file store behind `CrmRepository`:
+v1 stores the CRM document in Postgres behind `CrmRepository`:
 
 ```ts
 read(): Promise<CrmStore>

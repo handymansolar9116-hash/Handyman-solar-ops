@@ -37,6 +37,7 @@ yarn-error.log*
 # local CRM persistence
 /data/*.json
 /data/*.tmp
+/.pglite/
 
 # vercel
 .vercel

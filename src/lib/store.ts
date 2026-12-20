@@ -1,5 +1,4 @@
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
-import path from "node:path";
+import { sql } from "./db";
 import { createSeedStore, emptyStore } from "./seed";
 import type { CrmStore } from "./types";
 
@@ -9,8 +8,7 @@ export interface CrmRepository {
   update(mutator: (store: CrmStore) => void): Promise<CrmStore>;
 }
 
-const DATA_DIR = path.join(process.cwd(), "data");
-const DATA_FILE = process.env.CRM_DATA_PATH || path.join(DATA_DIR, "crm-store.json");
+const STORE_ID = "main";
 
 let writeChain: Promise<unknown> = Promise.resolve();
 
@@ -23,31 +21,45 @@ function withLock<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-async function ensureStoreFile(): Promise<void> {
-  try {
-    await readFile(DATA_FILE, "utf8");
-  } catch {
-    await mkdir(path.dirname(DATA_FILE), { recursive: true });
-    await atomicWrite(createSeedStore());
+function parsePayload(payload: unknown): CrmStore {
+  if (typeof payload === "string") {
+    return JSON.parse(payload) as CrmStore;
   }
+  return payload as CrmStore;
 }
 
-async function atomicWrite(store: CrmStore): Promise<void> {
-  await mkdir(path.dirname(DATA_FILE), { recursive: true });
-  const temp = `${DATA_FILE}.${process.pid}.tmp`;
-  await writeFile(temp, JSON.stringify(store, null, 2), "utf8");
-  await rename(temp, DATA_FILE);
+async function ensureStore(): Promise<CrmStore> {
+  const rows = await sql<{ payload: unknown }>(
+    "select payload from crm_documents where id = $1",
+    [STORE_ID],
+  );
+  if (rows[0]) {
+    return parsePayload(rows[0].payload);
+  }
+  const seed = createSeedStore();
+  await sql(
+    "insert into crm_documents (id, payload, updated_at) values ($1, $2::jsonb, now()) on conflict (id) do nothing",
+    [STORE_ID, JSON.stringify(seed)],
+  );
+  const seeded = await sql<{ payload: unknown }>(
+    "select payload from crm_documents where id = $1",
+    [STORE_ID],
+  );
+  return seeded[0] ? parsePayload(seeded[0].payload) : seed;
 }
 
-export class JsonFileRepository implements CrmRepository {
+export class PostgresRepository implements CrmRepository {
   async read(): Promise<CrmStore> {
-    await ensureStoreFile();
-    const raw = await readFile(DATA_FILE, "utf8");
-    return JSON.parse(raw) as CrmStore;
+    return ensureStore();
   }
 
   async write(store: CrmStore): Promise<void> {
-    await atomicWrite(store);
+    await sql(
+      `insert into crm_documents (id, payload, updated_at)
+       values ($1, $2::jsonb, now())
+       on conflict (id) do update set payload = excluded.payload, updated_at = now()`,
+      [STORE_ID, JSON.stringify(store)],
+    );
   }
 
   async update(mutator: (store: CrmStore) => void): Promise<CrmStore> {
@@ -64,7 +76,7 @@ export class JsonFileRepository implements CrmRepository {
 const globalRepo = globalThis as unknown as { crmRepo?: CrmRepository };
 
 export function getRepository(): CrmRepository {
-  globalRepo.crmRepo ??= new JsonFileRepository();
+  globalRepo.crmRepo ??= new PostgresRepository();
   return globalRepo.crmRepo;
 }
 
