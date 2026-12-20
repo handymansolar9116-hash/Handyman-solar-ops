@@ -32,6 +32,8 @@ assert(health.deals > 0, "expected seeded deals");
 const pms = await req("/api/pms/overview");
 assert(pms.summary.fieldCrew > 0, "PMS overview should include field crew");
 assert(Array.isArray(pms.employees) && pms.employees.length > 0, "PMS overview should include a roster");
+assert(pms.partialSync === false, "preview PMS sync should not be marked partial");
+assert(typeof pms.summary.suspendedStaff === "number", "PMS overview should report suspended staff");
 
 const ping = await req("/api/gps/ping", {
   method: "POST",

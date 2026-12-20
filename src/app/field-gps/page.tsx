@@ -27,7 +27,7 @@ export default function FieldGpsPage() {
     void Promise.all([fetch("/api/pms/overview"), fetch("/api/gps/sites")]).then(async ([pmsRes, siteRes]) => {
       const pms = await pmsRes.json();
       const siteJson = await siteRes.json();
-      setEmployees((pms.employees ?? []).filter((row: PmsEmployee) => row.isFieldRole));
+      setEmployees((pms.employees ?? []).filter((row: PmsEmployee) => row.isFieldRole && !row.suspended));
       setSites(siteJson.sites ?? []);
     });
     const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryManager> };

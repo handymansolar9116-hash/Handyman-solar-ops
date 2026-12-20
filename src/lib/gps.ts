@@ -109,7 +109,9 @@ export async function ensureSites(): Promise<SiteGeofence[]> {
       );
     }
   }
-  const rows = await sql<Record<string, unknown>>("select * from site_geofences order by site_name");
+  const rows = await sql<Record<string, unknown>>(
+    "select * from site_geofences where active = true order by site_name",
+  );
   return rows.map(mapSite);
 }
 

@@ -12,10 +12,13 @@ export type PmsEmployee = {
   position: string;
   isFieldRole: boolean;
   monthlyScore: number | null;
+  suspended: boolean;
+  suspendedUntil: string | null;
 };
 
 export type PmsSnapshot = {
   mode: "preview" | "live";
+  partialSync: boolean;
   syncedAt: string;
   errorMessage: string | null;
   employees: PmsEmployee[];
@@ -24,6 +27,7 @@ export type PmsSnapshot = {
     submissionCompliancePct: number;
     safetyViolations: number;
     fieldCrew: number;
+    suspendedStaff: number;
     byEntity: Array<{
       entityId: EntityId;
       averageScore: number;
@@ -50,13 +54,13 @@ export type PmsSnapshot = {
 };
 
 const previewEmployees: PmsEmployee[] = [
-  { id: "pms-hg-01", employeeCode: "HG-1042", fullName: "Hafiz Ismail", phone: "+6012-441 2201", entityId: "handyman", companyName: "Handyman Group", department: "EPCC", team: "Crew EPCC 1", position: "Supervisor", isFieldRole: true, monthlyScore: 92 },
-  { id: "pms-hg-02", employeeCode: "HG-1188", fullName: "Jason Lim", phone: "+6016-330 1844", entityId: "handyman", companyName: "Handyman Group", department: "Installation", team: "Crew Central B", position: "Installer", isFieldRole: true, monthlyScore: 88 },
-  { id: "pms-mg-01", employeeCode: "MG-2201", fullName: "Aina Rahman", phone: "+6019-221 9088", entityId: "maggen", companyName: "MagGen Energy", department: "Sales", team: "Residential", position: "Sales Executive", isFieldRole: false, monthlyScore: 90 },
-  { id: "pms-gs-01", employeeCode: "GS-3104", fullName: "Kumar Selvam", phone: "+6016-220 9183", entityId: "genesis", companyName: "Genesis Solar", department: "Installation", team: "Crew Selatan C", position: "Team Lead", isFieldRole: true, monthlyScore: 86 },
-  { id: "pms-gs-02", employeeCode: "GS-3119", fullName: "Farid Hassan", phone: "+6017-308 5512", entityId: "genesis", companyName: "Genesis Solar", department: "Installation", team: "Crew Selatan C", position: "Technician", isFieldRole: true, monthlyScore: 84 },
-  { id: "pms-ds-01", employeeCode: "DS-4102", fullName: "Siti Zulaikha", phone: "+6012-880 4410", entityId: "drsolar", companyName: "Dr. Solar", department: "O&M", team: "Crew O&M Rapid", position: "Technician", isFieldRole: true, monthlyScore: 91 },
-  { id: "pms-ds-02", employeeCode: "DS-4120", fullName: "Nurul Izzah", phone: "+6019-772 3004", entityId: "drsolar", companyName: "Dr. Solar", department: "Academy", team: "Training", position: "Trainer", isFieldRole: false, monthlyScore: 89 },
+  { id: "pms-hg-01", employeeCode: "HG-1042", fullName: "Hafiz Ismail", phone: "+6012-441 2201", entityId: "handyman", companyName: "Handyman Group", department: "EPCC", team: "Crew EPCC 1", position: "Supervisor", isFieldRole: true, monthlyScore: 92, suspended: false, suspendedUntil: null },
+  { id: "pms-hg-02", employeeCode: "HG-1188", fullName: "Jason Lim", phone: "+6016-330 1844", entityId: "handyman", companyName: "Handyman Group", department: "Installation", team: "Crew Central B", position: "Installer", isFieldRole: true, monthlyScore: 88, suspended: false, suspendedUntil: null },
+  { id: "pms-mg-01", employeeCode: "MG-2201", fullName: "Aina Rahman", phone: "+6019-221 9088", entityId: "maggen", companyName: "MagGen Energy", department: "Sales", team: "Residential", position: "Sales Executive", isFieldRole: false, monthlyScore: 90, suspended: false, suspendedUntil: null },
+  { id: "pms-gs-01", employeeCode: "GS-3104", fullName: "Kumar Selvam", phone: "+6016-220 9183", entityId: "genesis", companyName: "Genesis Solar", department: "Installation", team: "Crew Selatan C", position: "Team Lead", isFieldRole: true, monthlyScore: 86, suspended: false, suspendedUntil: null },
+  { id: "pms-gs-02", employeeCode: "GS-3119", fullName: "Farid Hassan", phone: "+6017-308 5512", entityId: "genesis", companyName: "Genesis Solar", department: "Installation", team: "Crew Selatan C", position: "Technician", isFieldRole: true, monthlyScore: 84, suspended: false, suspendedUntil: null },
+  { id: "pms-ds-01", employeeCode: "DS-4102", fullName: "Siti Zulaikha", phone: "+6012-880 4410", entityId: "drsolar", companyName: "Dr. Solar", department: "O&M", team: "Crew O&M Rapid", position: "Technician", isFieldRole: true, monthlyScore: 91, suspended: false, suspendedUntil: null },
+  { id: "pms-ds-02", employeeCode: "DS-4120", fullName: "Nurul Izzah", phone: "+6019-772 3004", entityId: "drsolar", companyName: "Dr. Solar", department: "Academy", team: "Training", position: "Trainer", isFieldRole: false, monthlyScore: 89, suspended: false, suspendedUntil: null },
 ];
 
 export function previewPmsSnapshot(): PmsSnapshot {
@@ -66,6 +70,7 @@ export function previewPmsSnapshot(): PmsSnapshot {
   const entities: EntityId[] = ["handyman", "maggen", "genesis", "drsolar"];
   return {
     mode: "preview",
+    partialSync: false,
     syncedAt: new Date().toISOString(),
     errorMessage: null,
     employees: previewEmployees,
@@ -74,6 +79,7 @@ export function previewPmsSnapshot(): PmsSnapshot {
       submissionCompliancePct: 93,
       safetyViolations: 1,
       fieldCrew,
+      suspendedStaff: 0,
       byEntity: entities.map((entityId) => {
         const rows = previewEmployees.filter((row) => row.entityId === entityId);
         return {

@@ -67,13 +67,18 @@ export default function PmsPage() {
       </div>
 
       <div className="card px-4 py-3 text-sm">
-        <span className={`badge mr-2 ${data.mode === "live" ? "bg-[#d7eadc] text-[#0f7a4a]" : "bg-[var(--gold-2)] text-[#3d2d08]"}`}>
-          {data.mode === "live" ? "LIVE SUPABASE PMS" : "PMS PREVIEW MODE"}
+        <span className={`badge mr-2 ${data.partialSync ? "bg-[#f8d7d3] text-[var(--bad)]" : data.mode === "live" ? "bg-[#d7eadc] text-[#0f7a4a]" : "bg-[var(--gold-2)] text-[#3d2d08]"}`}>
+          {data.partialSync ? "PARTIAL PMS SYNC" : data.mode === "live" ? "LIVE SUPABASE PMS" : "PMS PREVIEW MODE"}
         </span>
-        {data.mode === "live"
-          ? "Connected read-only to Handyman-PMS."
-          : "Showing realistic Malaysian solar crew scores until PMS Supabase secrets are added."}
+        {data.partialSync
+          ? "Some Handyman-PMS tables did not sync completely."
+          : data.mode === "live"
+            ? "Connected read-only to Handyman-PMS."
+            : "Showing realistic Malaysian solar crew scores until PMS Supabase secrets are added."}
         {data.errorMessage ? <span className="ml-2 text-[var(--bad)]">{data.errorMessage}</span> : null}
+        {data.summary.suspendedStaff ? (
+          <span className="ml-2">{data.summary.suspendedStaff} suspended staff excluded from active counts.</span>
+        ) : null}
       </div>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -81,6 +86,7 @@ export default function PmsPage() {
         <Kpi label="Submission compliance" value={`${data.summary.submissionCompliancePct}%`} />
         <Kpi label="Safety alerts" value={String(data.summary.safetyViolations)} />
         <Kpi label="Field crew" value={`${data.summary.fieldCrew} · ${data.gps.onSite} on site`} />
+        <Kpi label="Suspended staff" value={String(data.summary.suspendedStaff ?? 0)} />
       </section>
 
       <section className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -162,6 +168,11 @@ export default function PmsPage() {
                   </div>
                   <div className="flex flex-wrap items-center gap-2 text-sm">
                     <span className="badge bg-[var(--paper-2)]">PMS {row.monthlyScore ?? "—"}</span>
+                    {row.suspended ? (
+                      <span className="badge bg-[#f8d7d3] text-[var(--bad)]">
+                        Suspended{row.suspendedUntil ? ` until ${row.suspendedUntil}` : ""}
+                      </span>
+                    ) : null}
                     <span className="badge bg-[var(--paper-2)]">{gps ? gps.status.replace("_", " ") : "No GPS"}</span>
                     {row.isFieldRole ? (
                       <Link href={`/field-map?worker=${row.id}`} className="font-semibold text-[var(--navy)]">

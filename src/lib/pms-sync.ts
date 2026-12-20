@@ -4,6 +4,19 @@ import type { EntityId } from "./types";
 
 type Row = Record<string, unknown>;
 
+const PAGE_SIZE = 1000;
+const FINAL_SCORE_STATUSES = new Set(["approved", "published"]);
+const CORE_TABLES = [
+  "companies",
+  "departments",
+  "teams",
+  "positions",
+  "profiles",
+  "monthly_performance",
+  "weekly_submissions",
+  "safety_violations",
+] as const;
+
 function configured() {
   return Boolean(process.env.PMS_SUPABASE_URL?.trim() && process.env.PMS_SUPABASE_SERVICE_ROLE_KEY?.trim());
 }
@@ -16,13 +29,16 @@ function mapEntity(code: string, name: string): EntityId {
   return "handyman";
 }
 
-async function supabaseGet(table: string, query: string): Promise<Row[]> {
+async function supabasePage(table: string, query: string, from: number): Promise<Row[]> {
   const base = process.env.PMS_SUPABASE_URL!.replace(/\/$/, "");
   const key = process.env.PMS_SUPABASE_SERVICE_ROLE_KEY!;
+  const to = from + PAGE_SIZE - 1;
   const response = await fetch(`${base}/rest/v1/${table}?${query}`, {
     headers: {
       apikey: key,
       Authorization: `Bearer ${key}`,
+      Range: `${from}-${to}`,
+      Prefer: "count=exact",
     },
     cache: "no-store",
   });
@@ -32,10 +48,21 @@ async function supabaseGet(table: string, query: string): Promise<Row[]> {
   return (await response.json()) as Row[];
 }
 
-async function optionalGet(table: string, query: string): Promise<Row[]> {
+async function supabaseGetAll(table: string, query: string): Promise<Row[]> {
+  const rows: Row[] = [];
+  for (let from = 0; from < 50_000; from += PAGE_SIZE) {
+    const page = await supabasePage(table, query, from);
+    rows.push(...page);
+    if (page.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
+async function readTable(table: string, query: string, failures: string[]): Promise<Row[]> {
   try {
-    return await supabaseGet(table, query);
-  } catch {
+    return await supabaseGetAll(table, query);
+  } catch (error) {
+    failures.push(error instanceof Error ? error.message : `${table} query failed`);
     return [];
   }
 }
@@ -47,7 +74,27 @@ function text(row: Row, key: string): string {
 
 function num(row: Row, key: string): number | null {
   const value = row[key];
-  return typeof value === "number" ? value : value == null ? null : Number(value);
+  if (value == null || value === "") return null;
+  const parsed = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function mytToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+function isSuspended(until: string): boolean {
+  if (!until) return false;
+  return until.slice(0, 10) >= mytToday();
+}
+
+function periodKey(row: Row): number {
+  return (num(row, "period_year") ?? 0) * 100 + (num(row, "period_month") ?? 0);
 }
 
 export async function syncPms(): Promise<PmsSnapshot> {
@@ -57,35 +104,60 @@ export async function syncPms(): Promise<PmsSnapshot> {
     return preview;
   }
 
+  const failures: string[] = [];
   try {
     const [companies, departments, teams, positions, profiles, performance, submissions, violations] =
       await Promise.all([
-        optionalGet("companies", "select=id,code,display_name,legal_name,name_en"),
-        optionalGet("departments", "select=id,company_id,name_en,code"),
-        optionalGet("teams", "select=id,name,department_id,company_id"),
-        optionalGet("positions", "select=id,name_en,is_field_role,code"),
-        optionalGet("profiles", "select=id,employee_id,full_name,phone,company_id,department_id,team_id,position_id,status"),
-        optionalGet("monthly_performance", "select=profile_id,company_id,department_id,total_score,period_year,period_month,weeks_expected,weeks_submitted"),
-        optionalGet("weekly_submissions", "select=id,profile_id,status,company_id"),
-        optionalGet("safety_violations", "select=id,profile_id,company_id,violation_code,is_major,project_ref,incident_date,status"),
+        readTable("companies", "select=id,code,display_name,legal_name,name_en", failures),
+        readTable("departments", "select=id,company_id,name_en,code", failures),
+        readTable("teams", "select=id,name,department_id,company_id", failures),
+        readTable("positions", "select=id,name_en,is_field_role,code", failures),
+        readTable(
+          "profiles",
+          "select=id,employee_id,full_name,phone,company_id,department_id,team_id,position_id,status,suspended_until",
+          failures,
+        ),
+        readTable(
+          "monthly_performance",
+          "select=profile_id,company_id,department_id,total_score,period_year,period_month,weeks_expected,weeks_submitted,status&order=period_year.desc,period_month.desc",
+          failures,
+        ),
+        readTable("weekly_submissions", "select=id,profile_id,status,company_id", failures),
+        readTable(
+          "safety_violations",
+          "select=id,profile_id,company_id,violation_code,is_major,project_ref,incident_date,status",
+          failures,
+        ),
       ]);
 
     const companyById = new Map(companies.map((row) => [text(row, "id"), row]));
     const deptById = new Map(departments.map((row) => [text(row, "id"), row]));
     const teamById = new Map(teams.map((row) => [text(row, "id"), row]));
     const positionById = new Map(positions.map((row) => [text(row, "id"), row]));
+
     const latestScore = new Map<string, number>();
     for (const row of performance) {
-      latestScore.set(text(row, "profile_id"), num(row, "total_score") ?? 0);
+      if (!FINAL_SCORE_STATUSES.has(text(row, "status"))) continue;
+      const profileId = text(row, "profile_id");
+      if (!latestScore.has(profileId)) latestScore.set(profileId, num(row, "total_score") ?? 0);
     }
+
+    const latestPeriod = performance.reduce((max, row) => Math.max(max, periodKey(row)), 0);
+    const latestMonthRows = latestPeriod
+      ? performance.filter((row) => periodKey(row) === latestPeriod)
+      : [];
+    const expected = latestMonthRows.reduce((sum, row) => sum + (num(row, "weeks_expected") ?? 0), 0);
+    const submitted = latestMonthRows.reduce((sum, row) => sum + (num(row, "weeks_submitted") ?? 0), 0);
 
     const employees: PmsEmployee[] = profiles
       .filter((row) => !text(row, "status") || text(row, "status") === "approved")
       .map((row) => {
         const company = companyById.get(text(row, "company_id")) ?? {};
         const code = text(company, "code");
-        const companyName = text(company, "display_name") || text(company, "name_en") || text(company, "legal_name") || "Handyman Group";
+        const companyName =
+          text(company, "display_name") || text(company, "name_en") || text(company, "legal_name") || "Handyman Group";
         const position = positionById.get(text(row, "position_id")) ?? {};
+        const suspendedUntil = text(row, "suspended_until") || null;
         return {
           id: text(row, "id"),
           employeeCode: text(row, "employee_id"),
@@ -98,18 +170,22 @@ export async function syncPms(): Promise<PmsSnapshot> {
           position: text(position, "name_en") || "Staff",
           isFieldRole: Boolean(position.is_field_role),
           monthlyScore: latestScore.get(text(row, "id")) ?? null,
+          suspended: isSuspended(suspendedUntil ?? ""),
+          suspendedUntil,
         };
       });
 
-    const scored = employees.filter((row) => row.monthlyScore != null);
+    const active = employees.filter((row) => !row.suspended);
+    const scored = active.filter((row) => row.monthlyScore != null);
     const averageScore = scored.length
       ? Math.round((scored.reduce((sum, row) => sum + (row.monthlyScore ?? 0), 0) / scored.length) * 10) / 10
       : 0;
-    const expected = performance.reduce((sum, row) => sum + (num(row, "weeks_expected") ?? 0), 0);
-    const submitted = performance.reduce((sum, row) => sum + (num(row, "weeks_submitted") ?? 0), 0);
     const entities: EntityId[] = ["handyman", "maggen", "genesis", "drsolar"];
-    const leaderboardMap = new Map<string, { entityId: EntityId; companyName: string; department: string; total: number; count: number }>();
-    for (const employee of employees) {
+    const leaderboardMap = new Map<
+      string,
+      { entityId: EntityId; companyName: string; department: string; total: number; count: number }
+    >();
+    for (const employee of active) {
       const key = `${employee.entityId}:${employee.department}`;
       const current = leaderboardMap.get(key) ?? {
         entityId: employee.entityId,
@@ -125,18 +201,28 @@ export async function syncPms(): Promise<PmsSnapshot> {
       leaderboardMap.set(key, current);
     }
 
+    const confirmed = violations.filter((row) => text(row, "status") === "confirmed");
+    const projectNote = await syncProjectGeofences(companyById, failures);
+    const coreFailed = failures.some((message) => CORE_TABLES.some((table) => message.startsWith(table)));
+    const partialSync = failures.length > 0;
+    const errorMessage = failures.length
+      ? `${coreFailed ? "Partial PMS sync" : "PMS sync warning"}: ${failures.join("; ")}${projectNote ? `. ${projectNote}` : ""}`
+      : projectNote;
+
     const snapshot: PmsSnapshot = {
       mode: "live",
+      partialSync,
       syncedAt: new Date().toISOString(),
-      errorMessage: null,
+      errorMessage,
       employees,
       summary: {
         averageScore,
         submissionCompliancePct: expected > 0 ? Math.round((submitted / expected) * 100) : submissions.length ? 100 : 0,
-        safetyViolations: violations.filter((row) => text(row, "status") !== "voided").length,
-        fieldCrew: employees.filter((row) => row.isFieldRole).length,
+        safetyViolations: confirmed.length,
+        fieldCrew: active.filter((row) => row.isFieldRole).length,
+        suspendedStaff: employees.filter((row) => row.suspended).length,
         byEntity: entities.map((entityId) => {
-          const rows = employees.filter((row) => row.entityId === entityId);
+          const rows = active.filter((row) => row.entityId === entityId);
           const scores = rows.filter((row) => row.monthlyScore != null);
           return {
             entityId,
@@ -157,7 +243,7 @@ export async function syncPms(): Promise<PmsSnapshot> {
           headcount: row.count,
         }))
         .sort((a, b) => b.averageScore - a.averageScore),
-      safety: violations.slice(0, 20).map((row) => {
+      safety: confirmed.slice(0, 20).map((row) => {
         const employee = employees.find((item) => item.id === text(row, "profile_id"));
         return {
           id: text(row, "id"),
@@ -175,13 +261,70 @@ export async function syncPms(): Promise<PmsSnapshot> {
   } catch (error) {
     const preview = previewPmsSnapshot();
     preview.mode = "preview";
+    preview.partialSync = true;
     preview.errorMessage = error instanceof Error ? error.message : "PMS sync failed";
     await saveSnapshot(preview);
     return preview;
   }
 }
 
+async function syncProjectGeofences(companyById: Map<string, Row>, failures: string[]): Promise<string | null> {
+  let projects: Row[] = [];
+  try {
+    projects = await supabaseGetAll(
+      "projects",
+      "select=id,site_name,address,location_url,outstation_state,lat,lng,company_id,project_code",
+    );
+  } catch {
+    try {
+      projects = await supabaseGetAll(
+        "projects",
+        "select=id,site_name,address,location_url,outstation_state,company_id,project_code",
+      );
+      failures.push("projects coordinates unavailable");
+    } catch (error) {
+      failures.push(error instanceof Error ? error.message : "projects query failed");
+      return null;
+    }
+  }
+
+  const located = projects.filter((row) => num(row, "lat") != null && num(row, "lng") != null);
+  if (located.length === 0) return null;
+
+  for (const row of located) {
+    const company = companyById.get(text(row, "company_id")) ?? {};
+    const companyName =
+      text(company, "display_name") || text(company, "name_en") || text(company, "legal_name") || "Handyman Group";
+    const siteName = text(row, "site_name") || text(row, "project_code") || "PMS project site";
+    await sql(
+      `insert into site_geofences (id, site_name, entity_id, state, address, lat, lng, radius_meters, active)
+       values ($1,$2,$3,$4,$5,$6,$7,250,true)
+       on conflict (id) do update set
+         site_name = excluded.site_name,
+         entity_id = excluded.entity_id,
+         state = excluded.state,
+         address = excluded.address,
+         lat = excluded.lat,
+         lng = excluded.lng,
+         active = true`,
+      [
+        `pms-${text(row, "id")}`,
+        siteName,
+        mapEntity(text(company, "code"), companyName),
+        text(row, "outstation_state") || "Peninsular Malaysia",
+        text(row, "address") || text(row, "location_url") || siteName,
+        num(row, "lat"),
+        num(row, "lng"),
+      ],
+    );
+  }
+
+  await sql("update site_geofences set active = false where id like 'site-%'");
+  return `${located.length} PMS project sites synced`;
+}
+
 async function saveSnapshot(snapshot: PmsSnapshot) {
+  const source = snapshot.mode !== "live" ? "preview" : snapshot.partialSync ? "supabase_partial" : "supabase_live";
   await sql(
     `insert into pms_sync_cache (id, synced_at, source, summary_json, employees_json, performance_json, safety_json, error_message)
      values ('latest', now(), $1, $2::jsonb, $3::jsonb, $4::jsonb, $5::jsonb, $6)
@@ -194,8 +337,8 @@ async function saveSnapshot(snapshot: PmsSnapshot) {
        safety_json = excluded.safety_json,
        error_message = excluded.error_message`,
     [
-      snapshot.mode === "live" ? "supabase_live" : "preview",
-      JSON.stringify(snapshot.summary),
+      source,
+      JSON.stringify({ ...snapshot.summary, partialSync: snapshot.partialSync }),
       JSON.stringify(snapshot.employees),
       JSON.stringify(snapshot.leaderboard),
       JSON.stringify(snapshot.safety),
@@ -208,21 +351,31 @@ export async function readPmsOverview(): Promise<PmsSnapshot> {
   const rows = await sql<{
     source: string;
     synced_at: string;
-    summary_json: PmsSnapshot["summary"] | string;
+    summary_json: (PmsSnapshot["summary"] & { partialSync?: boolean }) | string;
     employees_json: PmsEmployee[] | string;
     performance_json: PmsSnapshot["leaderboard"] | string;
     safety_json: PmsSnapshot["safety"] | string;
     error_message: string | null;
   }>("select * from pms_sync_cache where id = 'latest'");
   if (!rows[0]) return syncPms();
-  if (configured() && rows[0].source !== "supabase_live") return syncPms();
+  if (configured() && rows[0].source !== "supabase_live" && rows[0].source !== "supabase_partial") return syncPms();
   const parse = <T,>(value: T | string): T => (typeof value === "string" ? (JSON.parse(value) as T) : value);
+  const summary = parse(rows[0].summary_json);
+  const live = rows[0].source === "supabase_live" || rows[0].source === "supabase_partial";
   return {
-    mode: rows[0].source === "supabase_live" ? "live" : "preview",
+    mode: live ? "live" : "preview",
+    partialSync: rows[0].source === "supabase_partial" || Boolean(summary.partialSync),
     syncedAt: rows[0].synced_at,
     errorMessage: rows[0].error_message,
-    summary: parse(rows[0].summary_json),
-    employees: parse(rows[0].employees_json),
+    summary: {
+      ...summary,
+      suspendedStaff: summary.suspendedStaff ?? 0,
+    },
+    employees: parse(rows[0].employees_json).map((row) => ({
+      ...row,
+      suspended: Boolean(row.suspended),
+      suspendedUntil: row.suspendedUntil ?? null,
+    })),
     leaderboard: parse(rows[0].performance_json),
     safety: parse(rows[0].safety_json),
   };
