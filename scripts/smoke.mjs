@@ -131,6 +131,19 @@ const capture = await req("/api/leads/capture", {
 assert(capture.id, "capture should return a lead id");
 assert(capture.entityId === "maggen", "website residential lead should route to MagGen");
 
+const office = await req("/api/virtual-office?role=rep1");
+assert(office.desks.length === 10, "virtual office should expose 10 desks");
+assert(office.queue.deals.every((deal) => deal.salesRepId === "rep1" || !deal.salesRepId), "rep1 queue should be residential assignments");
+const capturedDeal = await req(`/api/deals/${capture.id}`);
+assert(capturedDeal.deal.salesRepId === "rep1", "new residential intake should auto-assign Sales Rep 1");
+const reassigned = await req(`/api/deals/${capture.id}`, {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ salesRepId: "rep2" }),
+});
+assert(reassigned.deal.salesRepId === "rep2", "lead reassignment should persist");
+await req(`/api/deals/${capture.id}`, { method: "DELETE" });
+
 const unauth = await fetch(`${base}/api/leads/intake`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },

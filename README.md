@@ -19,6 +19,7 @@ Production-ready AI automation CRM and operations dashboard for **Handyman Group
 - Cross-entity handoffs: MagGen win → Handyman or Genesis installation job; installation handover → Dr. Solar O&M lead. Installation handoff deals stay operational and do not double-count the original sales revenue.
 - Follow-up assistant for WhatsApp, email, RFQ checklists, and O&M reminders (rule-based by default, optional LLM with explicit opt-in and redacted context)
 - Website lead capture at `/capture` and authenticated `POST /api/leads/intake` for Facebook, TikTok, Zapier, Make, and n8n
+- Virtual Office at `/virtual-office` with live C-suite and sales-rep desks wired to CRM data
 - Installation jobs, O&M contracts / renewal alerts, and Dr. Solar academy cohorts
 - Sample Malaysian solar data, clearly badged, with reset and clear actions
 - Mobile layout for iPhone review

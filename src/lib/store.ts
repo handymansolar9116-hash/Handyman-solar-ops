@@ -1,4 +1,5 @@
 import { sql } from "./db";
+import { normalizeStoreDeals } from "./office";
 import { createSeedStore, emptyStore } from "./seed";
 import type { CrmStore } from "./types";
 
@@ -34,7 +35,16 @@ async function ensureStore(): Promise<CrmStore> {
     [STORE_ID],
   );
   if (rows[0]) {
-    return parsePayload(rows[0].payload);
+    const store = parsePayload(rows[0].payload);
+    if (normalizeStoreDeals(store)) {
+      await sql(
+        `insert into crm_documents (id, payload, updated_at)
+         values ($1, $2::jsonb, now())
+         on conflict (id) do update set payload = excluded.payload, updated_at = now()`,
+        [STORE_ID, JSON.stringify(store)],
+      );
+    }
+    return store;
   }
   const seed = createSeedStore();
   await sql(

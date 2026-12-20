@@ -1,4 +1,5 @@
 import { CLOSED_WON_STAGES, SEGMENT_INTENT } from "./constants";
+import { assignSalesRep } from "./office";
 import { createId, nowIso } from "./ids";
 import { installerForState, routeLead } from "./routing";
 import type { NewDealInput } from "./seed";
@@ -176,6 +177,7 @@ export async function createDeal(input: NewDealInput): Promise<Deal> {
       stage: input.stage ?? "New Lead",
       status: "open",
       owner: input.owner,
+      salesRepId: input.salesRepId ?? assignSalesRep({ entityId, segment: input.segment }),
       source: input.source || "Manual",
       nextFollowUpAt: input.nextFollowUpAt ?? null,
       notes: input.notes ?? "",

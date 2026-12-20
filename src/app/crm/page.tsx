@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useMemo, useState } from "react";
 import { DealForm, type DealFormValues } from "@/components/DealForm";
 import { useAppData } from "@/components/AppDataProvider";
 import { ENTITIES } from "@/lib/constants";
@@ -9,7 +10,18 @@ import { formatKwp, formatMyr, isOverdue } from "@/lib/format";
 import { DEAL_STAGES, type Deal, type DealStage } from "@/lib/types";
 
 export default function CrmPage() {
+  return (
+    <Suspense fallback={<p className="text-sm text-[var(--muted)]">Loading pipeline…</p>}>
+      <CrmBoard />
+    </Suspense>
+  );
+}
+
+function CrmBoard() {
   const { data, entity, refresh, loading } = useAppData();
+  const searchParams = useSearchParams();
+  const repFilter = searchParams.get("rep");
+  const entityParam = searchParams.get("entity");
   const [view, setView] = useState<"kanban" | "table">("kanban");
   const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
@@ -18,10 +30,12 @@ export default function CrmPage() {
     const rows = data?.store.deals ?? [];
     return rows.filter((deal) => {
       if (entity !== "all" && deal.entityId !== entity) return false;
+      if (entityParam && deal.entityId !== entityParam) return false;
+      if (repFilter && deal.salesRepId !== repFilter) return false;
       const hay = `${deal.title} ${deal.customerName} ${deal.city} ${deal.state} ${deal.owner}`.toLowerCase();
       return hay.includes(query.toLowerCase());
     });
-  }, [data, entity, query]);
+  }, [data, entity, entityParam, query, repFilter]);
 
   async function createFromForm(values: DealFormValues) {
     const response = await fetch("/api/deals", {
@@ -59,6 +73,8 @@ export default function CrmPage() {
           <h1 className="text-2xl font-semibold">Solar sales pipeline</h1>
           <p className="text-sm text-[var(--muted)]">
             Malaysia stages from new lead through SEDA / TNB / NEM, installation, and O&M handover.
+            {repFilter ? ` Filtered to ${repFilter.replace("rep", "Sales Rep ")}.` : ""}
+            {entityParam ? ` Entity filter: ${entityParam}.` : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">

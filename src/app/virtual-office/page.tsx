@@ -1,0 +1,251 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useMemo, useState } from "react";
+import { useAppData } from "@/components/AppDataProvider";
+import { ENTITIES, SALES_REPS } from "@/lib/constants";
+import { formatMyr } from "@/lib/format";
+import { deskStats, OFFICE_ROLES, roleQueue, withSalesRep, type OfficeRole } from "@/lib/office";
+import type { Deal, OfficeRoleId, SalesRepId } from "@/lib/types";
+
+export default function VirtualOfficePage() {
+  const { data, refresh, loading } = useAppData();
+  const [selected, setSelected] = useState<OfficeRoleId | null>(null);
+
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") setSelected(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const desks = useMemo(() => {
+    if (!data) return [];
+    return OFFICE_ROLES.map((role) => ({ role, stats: deskStats(data.store, role.id) }));
+  }, [data]);
+
+  if (loading && !data) return <p className="text-sm text-[var(--muted)]">Loading virtual office…</p>;
+  if (!data) return <p className="text-sm text-[var(--bad)]">Unable to load live CRM data.</p>;
+
+  const role = OFFICE_ROLES.find((item) => item.id === selected) ?? null;
+  const queue = role ? roleQueue(data.store, role.id) : null;
+
+  return (
+    <div className="space-y-5">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+          Handyman Group Sdn Bhd
+        </p>
+        <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Virtual Office</h1>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          Live C-level and sales floor, wired to the solar-ops CRM. Tap a desk to open its queue.
+        </p>
+      </div>
+
+      <OfficeWing title="Executive Suite" roles={desks.filter((item) => item.role.wing === "executive")} onOpen={setSelected} />
+      <OfficeWing title="C-Suite Wing" roles={desks.filter((item) => item.role.wing === "csuite")} onOpen={setSelected} />
+      <OfficeWing title="Sales Floor" roles={desks.filter((item) => item.role.wing === "sales")} onOpen={setSelected} />
+
+      {role && queue ? (
+        <RoleDrawer
+          role={role}
+          queue={queue}
+          deals={data.store.deals.map(withSalesRep)}
+          onClose={() => setSelected(null)}
+          onAssigned={refresh}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function OfficeWing({
+  title,
+  roles,
+  onOpen,
+}: {
+  title: string;
+  roles: Array<{ role: OfficeRole; stats: ReturnType<typeof deskStats> }>;
+  onOpen: (id: OfficeRoleId) => void;
+}) {
+  return (
+    <section className="card p-4 md:p-5">
+      <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">{title}</h2>
+      <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {roles.map(({ role, stats }) => (
+          <button
+            key={role.id}
+            type="button"
+            onClick={() => onOpen(role.id)}
+            className="rounded-2xl border border-[var(--line)] bg-white p-4 text-left shadow-sm transition hover:-translate-y-0.5"
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">{role.title}</p>
+                <h3 className="mt-1 font-semibold">{role.name}</h3>
+              </div>
+              <span className={`badge ${stats.status === "Active" ? "bg-[#d7eadc] text-[#0f7a4a]" : "bg-[var(--paper-2)]"}`}>
+                {stats.status}
+              </span>
+            </div>
+            <p className="mt-2 text-sm text-[var(--muted)]">{role.mandate}</p>
+            <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+              <div>
+                <dt className="text-[var(--muted)]">Active deals</dt>
+                <dd className="font-semibold">{stats.activeDeals}</dd>
+              </div>
+              <div>
+                <dt className="text-[var(--muted)]">Open pipeline</dt>
+                <dd className="font-semibold">{formatMyr(stats.openPipelineMyr, true)}</dd>
+              </div>
+              <div>
+                <dt className="text-[var(--muted)]">Won vs target</dt>
+                <dd className="font-semibold">
+                  {formatMyr(stats.wonRevenueMyr)} / {formatMyr(stats.targetMyr)}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-[var(--muted)]">Follow-ups / handoffs</dt>
+                <dd className="font-semibold">{stats.pendingItems}</dd>
+              </div>
+            </dl>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function RoleDrawer({
+  role,
+  queue,
+  deals,
+  onClose,
+  onAssigned,
+}: {
+  role: OfficeRole;
+  queue: ReturnType<typeof roleQueue>;
+  deals: Deal[];
+  onClose: () => void;
+  onAssigned: () => Promise<void>;
+}) {
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(12,35,64,0.35)] p-0 md:items-stretch md:justify-end">
+      <button type="button" className="absolute inset-0" aria-label="Close role drawer" onClick={onClose} />
+      <aside className="relative z-10 max-h-[88vh] w-full overflow-y-auto rounded-t-3xl bg-[var(--card)] p-5 shadow-2xl md:h-full md:max-h-none md:max-w-xl md:rounded-none">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.14em] text-[var(--muted)]">{role.title}</p>
+            <h2 className="text-xl font-semibold">{role.name}</h2>
+          </div>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            Close
+          </button>
+        </div>
+        <p className="mt-2 text-sm text-[var(--muted)]">{role.mandate}</p>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href={role.pipelineHref} className="btn btn-primary">
+            Open pipeline
+          </Link>
+          <Link href={role.handoffHref} className="btn btn-ghost">
+            Open handoffs
+          </Link>
+        </div>
+
+        {role.id === "cfo" || role.id === "ceo" ? (
+          <div className="mt-4 grid gap-2">
+            {queue.entities.map((entity) => (
+              <div key={entity.entityId} className="rounded-2xl border border-[var(--line)] p-3 text-sm">
+                <p className="font-semibold">{entity.name}</p>
+                <p className="text-[var(--muted)]">
+                  Won {formatMyr(entity.closedWonYtdMyr)} of {formatMyr(entity.targetMyr)} · pipeline {formatMyr(entity.weightedPipelineMyr)}
+                </p>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {role.id === "cmo" ? (
+          <div className="mt-4 space-y-2">
+            {queue.sources.map((row) => (
+              <div key={row.source} className="flex items-center justify-between rounded-2xl border border-[var(--line)] p-3 text-sm">
+                <span className="font-semibold">{row.source}</span>
+                <span>
+                  {row.count} · {formatMyr(row.valueMyr, true)}
+                </span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {role.id === "cto" ? (
+          <div className="mt-4 rounded-2xl bg-[var(--paper)] p-4 text-sm">
+            <p>CRM records online · {deals.length} deals</p>
+            <p>Intake leads captured · {queue.intakeCount}</p>
+            <p>Installation jobs · {queue.jobs}</p>
+            <p>Webhook intake is protected by the app secret and rate limits.</p>
+          </div>
+        ) : null}
+
+        {role.id === "coo" || role.id === "kai" ? (
+          <div className="mt-4 space-y-2">
+            <h3 className="font-semibold">Pending handoffs</h3>
+            {queue.handoffs.length === 0 ? (
+              <p className="text-sm text-[var(--muted)]">No pending handoffs.</p>
+            ) : (
+              queue.handoffs.map((handoff) => (
+                <div key={handoff.id} className="rounded-2xl border border-[var(--line)] p-3 text-sm">
+                  {handoff.reason}
+                </div>
+              ))
+            )}
+            <p className="text-sm text-[var(--muted)]">
+              O&M contracts {queue.omContracts} · academy cohorts {queue.cohorts}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="mt-4 space-y-2">
+          <h3 className="font-semibold">Live queue</h3>
+          {queue.deals.length === 0 ? (
+            <p className="text-sm text-[var(--muted)]">No live records in this queue.</p>
+          ) : (
+            queue.deals.map((deal) => (
+              <article key={deal.id} className="rounded-2xl border border-[var(--line)] p-3">
+                <Link href={`/crm/${deal.id}`} className="font-semibold hover:underline">
+                  {deal.title}
+                </Link>
+                <p className="text-sm text-[var(--muted)]">
+                  {ENTITIES[deal.entityId].shortName} · {deal.segment} · {formatMyr(deal.valueMyr)} · {deal.stage}
+                </p>
+                <label className="mt-2 block text-xs font-semibold text-[var(--muted)]">
+                  Sales rep
+                  <select
+                    className="field mt-1"
+                    value={deal.salesRepId ?? ""}
+                    onChange={async (event) => {
+                      await fetch(`/api/deals/${deal.id}`, {
+                        method: "PATCH",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ salesRepId: event.target.value as SalesRepId }),
+                      });
+                      await onAssigned();
+                    }}
+                  >
+                    {Object.values(SALES_REPS).map((rep) => (
+                      <option key={rep.id} value={rep.id}>
+                        {rep.shortName}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </article>
+            ))
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}

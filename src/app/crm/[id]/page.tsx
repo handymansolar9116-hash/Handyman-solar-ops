@@ -6,7 +6,8 @@ import { useEffect, useState } from "react";
 import { AssistantPanel } from "@/components/AssistantPanel";
 import { DealForm, dealToForm, type DealFormValues } from "@/components/DealForm";
 import { useAppData } from "@/components/AppDataProvider";
-import { ENTITIES } from "@/lib/constants";
+import { ENTITIES, SALES_REPS } from "@/lib/constants";
+import type { SalesRepId } from "@/lib/types";
 import { formatDateTime, formatKwp, formatMyr } from "@/lib/format";
 import type { Activity, Deal, Handoff, InstallationJob } from "@/lib/types";
 
@@ -104,6 +105,29 @@ export default function DealDetailPage() {
           <Info label="System" value={formatKwp(deal.systemKwp)} />
           <Info label="Site" value={`${deal.city}, ${deal.state}`} />
           <Info label="Owner" value={deal.owner} />
+          <div>
+            <dt className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">Sales rep</dt>
+            <select
+              className="field mt-1"
+              value={deal.salesRepId ?? ""}
+              onChange={async (event) => {
+                await fetch(`/api/deals/${deal.id}`, {
+                  method: "PATCH",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ salesRepId: event.target.value as SalesRepId }),
+                });
+                await load();
+                await refresh();
+              }}
+            >
+              <option value="">Unassigned</option>
+              {Object.values(SALES_REPS).map((rep) => (
+                <option key={rep.id} value={rep.id}>
+                  {rep.name}
+                </option>
+              ))}
+            </select>
+          </div>
           <Info label="Source" value={deal.source} />
           <Info label="Next follow-up" value={formatDateTime(deal.nextFollowUpAt)} />
           <Info label="Intent" value={deal.intent} />

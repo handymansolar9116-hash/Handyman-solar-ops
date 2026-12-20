@@ -138,6 +138,7 @@ export async function createIntakeLead(
     systemKwp,
     valueMyr: estimateValue(segment, systemKwp),
     owner: ownerByEntity[routed.entityId],
+    salesRepId: undefined,
     source,
     notes: [
       payload.notes?.trim() ?? "",

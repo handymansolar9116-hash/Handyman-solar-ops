@@ -1019,6 +1019,7 @@ export type NewDealInput = {
   valueMyr: number;
   stage?: DealStage;
   owner: string;
+  salesRepId?: import("./types").SalesRepId | null;
   source: string;
   nextFollowUpAt?: string | null;
   notes?: string;

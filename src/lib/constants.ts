@@ -4,6 +4,7 @@ import type {
   JobMilestoneKey,
   LeadIntent,
   MalaysianState,
+  SalesRepId,
   Segment,
 } from "./types";
 
@@ -136,6 +137,30 @@ export const OWNERS = [
   "Siti Zulaikha",
   "Kumar Selvam",
 ];
+
+export const SALES_REPS: Record<
+  SalesRepId,
+  { id: SalesRepId; name: string; shortName: string; focus: string }
+> = {
+  rep1: {
+    id: "rep1",
+    name: "Sales Rep 1 — Residential Solar (MagGen)",
+    shortName: "Sales Rep 1",
+    focus: "Homeowner solar, EZSolar calculator leads, TNB Domestic RP4, NEM/SELCO packages",
+  },
+  rep2: {
+    id: "rep2",
+    name: "Sales Rep 2 — Commercial & EPCC (B2B)",
+    shortName: "Sales Rep 2",
+    focus: "C&I rooftops, BIPV, solar farms, investor EPCC, tenders and fabrication",
+  },
+  rep3: {
+    id: "rep3",
+    name: "Sales Rep 3 — Southern & Dr. Solar",
+    shortName: "Sales Rep 3",
+    focus: "Genesis Solar southern installs plus Dr. Solar O&M and academy enrolments",
+  },
+};
 
 export const CREWS = [
   "Crew Utara A",

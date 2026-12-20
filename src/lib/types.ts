@@ -52,6 +52,23 @@ export type MalaysianState = (typeof MALAYSIAN_STATES)[number];
 
 export type DealStatus = "open" | "won" | "lost";
 
+export const SALES_REP_IDS = ["rep1", "rep2", "rep3"] as const;
+export type SalesRepId = (typeof SALES_REP_IDS)[number];
+
+export const OFFICE_ROLE_IDS = [
+  "ceo",
+  "kai",
+  "cro",
+  "coo",
+  "cfo",
+  "cmo",
+  "cto",
+  "rep1",
+  "rep2",
+  "rep3",
+] as const;
+export type OfficeRoleId = (typeof OFFICE_ROLE_IDS)[number];
+
 export type Deal = {
   id: string;
   title: string;
@@ -69,6 +86,7 @@ export type Deal = {
   stage: DealStage;
   status: DealStatus;
   owner: string;
+  salesRepId?: SalesRepId | null;
   source: string;
   nextFollowUpAt: string | null;
   notes: string;

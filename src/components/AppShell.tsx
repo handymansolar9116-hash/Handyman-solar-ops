@@ -6,6 +6,7 @@ import {
   Activity,
   Building2,
   LayoutDashboard,
+  Building,
   SunMedium,
   Workflow,
 } from "lucide-react";
@@ -17,6 +18,7 @@ import type { EntityFilter } from "@/lib/types";
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/crm", label: "Pipeline", icon: Building2 },
+  { href: "/virtual-office", label: "Office", icon: Building },
   { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/operations", label: "Operations", icon: Activity },
 ];
@@ -100,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="mx-auto max-w-7xl px-4 py-5">{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--line)] bg-[rgba(255,253,248,0.96)] px-2 py-2 md:hidden">
-        <div className="grid grid-cols-4 gap-1">
+        <div className="grid grid-cols-5 gap-1">
           {NAV.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
