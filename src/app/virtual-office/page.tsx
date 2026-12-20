@@ -44,6 +44,12 @@ export default function VirtualOfficePage() {
   return (
     <div className="space-y-3 md:space-y-5">
       <div>
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <LogoChip src="/logos/handyman-group.jpg" alt="Handyman Group" />
+          <LogoChip src="/logos/maggen-energy.png" alt="MagGen Energy" />
+          <LogoChip src="/logos/genesis-solar.png" alt="Genesis Solar" />
+          <LogoChip src="/logos/dr-solar.jpg" alt="Dr. Solar" />
+        </div>
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
           Handyman Group Sdn Bhd
         </p>
@@ -68,9 +74,11 @@ export default function VirtualOfficePage() {
             {(
               [
                 ["overview", "Overview"],
-                ["executive", "Executive Suite"],
-                ["csuite", "C-Suite"],
+                ["reception", "Reception & Logos"],
+                ["executive", "Executive & C-Suite"],
+                ["meeting", "Meeting Room"],
                 ["sales", "Sales Floor"],
+                ["relax", "Pantry & Relax Zone"],
               ] as Array<[CameraPreset, string]>
             ).map(([id, label]) => (
               <button
@@ -91,6 +99,8 @@ export default function VirtualOfficePage() {
             selectedId={selected}
             preset={preset}
             presetTick={presetTick}
+            groupWonMyr={data.kpis.closedWonYtdMyr}
+            groupTargetMyr={data.kpis.combinedTargetMyr}
             onSelect={setSelected}
             onUnavailable={() => setView("2d")}
           />
@@ -100,6 +110,23 @@ export default function VirtualOfficePage() {
         </div>
       ) : (
         <>
+          <section className="card p-4">
+            <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-[var(--muted)]">Headquarters floorplan</h2>
+            <div className="mt-3 grid gap-2 text-sm md:grid-cols-3">
+              {[
+                "Reception & logo wall",
+                "CEO suite and Kai station",
+                "CRO, COO, CFO, CMO, CTO private offices",
+                "Executive boardroom",
+                "Sales floor bullpen",
+                "Pantry, lounge, and recreation zone",
+              ].map((room) => (
+                <div key={room} className="rounded-2xl border border-[var(--line)] bg-white px-3 py-2 font-semibold">
+                  {room}
+                </div>
+              ))}
+            </div>
+          </section>
           <OfficeWing title="Executive Suite" roles={desks.filter((item) => item.role.wing === "executive")} onOpen={setSelected} />
           <OfficeWing title="C-Suite Wing" roles={desks.filter((item) => item.role.wing === "csuite")} onOpen={setSelected} />
           <OfficeWing title="Sales Floor" roles={desks.filter((item) => item.role.wing === "sales")} onOpen={setSelected} />
@@ -116,6 +143,15 @@ export default function VirtualOfficePage() {
         />
       ) : null}
     </div>
+  );
+}
+
+function LogoChip({ src, alt }: { src: string; alt: string }) {
+  return (
+    <span className="flex h-12 items-center rounded-xl bg-black px-2 py-1 md:h-14">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={alt} className="h-full w-auto max-w-[7.5rem] object-contain" />
+    </span>
   );
 }
 
