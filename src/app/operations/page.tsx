@@ -48,6 +48,37 @@ export default function OperationsPage() {
       </div>
 
       <section className="space-y-3">
+        <h2 className="text-lg font-semibold">Material prep & T-7 payments</h2>
+        {(data.store.deals ?? [])
+          .filter((deal) => deal.materialPrepStatus && deal.materialPrepStatus !== "Ready")
+          .slice(0, 6)
+          .map((deal) => (
+            <article key={`mat-${deal.id}`} className="card p-4 text-sm">
+              <p className="font-semibold">{deal.customerName}</p>
+              <p className="text-[var(--muted)]">
+                Material prep {deal.materialPrepStatus} · install {deal.confirmedInstallDate ?? "TBC"}
+              </p>
+            </article>
+          ))}
+        {(data.store.deals ?? [])
+          .filter((deal) => {
+            if (!deal.confirmedInstallDate || deal.progressStatus === "Paid") return false;
+            const days = (new Date(deal.confirmedInstallDate).getTime() - Date.now()) / 86400000;
+            return days >= 0 && days <= 7;
+          })
+          .map((deal) => (
+            <article key={`t7-${deal.id}`} className="card p-4 text-sm">
+              <p className="font-semibold">
+                {deal.progressStatus === "Invoiced" ? "T-7 50% invoice issued" : "Due for T-7 50% invoice"} · {deal.customerName}
+              </p>
+              <p className="text-[var(--muted)]">
+                {deal.progressStatus ?? "Unbilled"} · install {deal.confirmedInstallDate?.slice(0, 10)}
+              </p>
+            </article>
+          ))}
+      </section>
+
+      <section className="space-y-3">
         <h2 className="text-lg font-semibold">Active installation jobs</h2>
         {jobs.map((job) => (
           <article key={job.id} className="card p-4">

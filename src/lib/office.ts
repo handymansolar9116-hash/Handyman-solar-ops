@@ -1,4 +1,5 @@
-import { ENTITIES, GROUP_TARGET_MYR, SALES_REPS } from "./constants";
+import { ENTITIES, GROUP_TARGET_MYR, SALES_REP_ALIASES, SALES_REPS } from "./constants";
+import { normalizeDeal } from "./lifecycle";
 import { isOverdue } from "./format";
 import { computeEntityPerformance, computeKpis, isClosedWon, isOpenPipeline } from "./kpis";
 import type {
@@ -15,12 +16,12 @@ export function assignSalesRep(deal: Pick<Deal, "entityId" | "segment">): SalesR
     deal.segment === "O&M" ||
     deal.segment === "Training Academy"
   ) {
-    return "rep3";
+    return "rep-3-southern-drsolar";
   }
   if (deal.segment === "Commercial" || deal.segment === "Solar Farm" || deal.segment === "EPCC") {
-    return "rep2";
+    return "rep-2-commercial";
   }
-  return "rep1";
+  return "rep-1-residential";
 }
 
 export function withSalesRep(deal: Deal): Deal {
@@ -117,8 +118,8 @@ export const OFFICE_ROLES: OfficeRole[] = [
     id: "rep1",
     wing: "sales",
     title: "Sales Floor · reports to CRO",
-    name: SALES_REPS.rep1.name,
-    mandate: SALES_REPS.rep1.focus,
+    name: SALES_REPS["rep-1-residential"].name,
+    mandate: SALES_REPS["rep-1-residential"].focus,
     pipelineHref: "/crm?rep=rep1",
     handoffHref: "/automation",
   },
@@ -126,8 +127,8 @@ export const OFFICE_ROLES: OfficeRole[] = [
     id: "rep2",
     wing: "sales",
     title: "Sales Floor · reports to CRO",
-    name: SALES_REPS.rep2.name,
-    mandate: SALES_REPS.rep2.focus,
+    name: SALES_REPS["rep-2-commercial"].name,
+    mandate: SALES_REPS["rep-2-commercial"].focus,
     pipelineHref: "/crm?rep=rep2",
     handoffHref: "/automation",
   },
@@ -135,8 +136,8 @@ export const OFFICE_ROLES: OfficeRole[] = [
     id: "rep3",
     wing: "sales",
     title: "Sales Floor · reports to CRO",
-    name: SALES_REPS.rep3.name,
-    mandate: SALES_REPS.rep3.focus,
+    name: SALES_REPS["rep-3-southern-drsolar"].name,
+    mandate: SALES_REPS["rep-3-southern-drsolar"].focus,
     pipelineHref: "/crm?rep=rep3",
     handoffHref: "/automation",
   },
@@ -148,7 +149,7 @@ function dealsForRole(store: CrmStore, roleId: OfficeRoleId): Deal[] {
     case "rep1":
     case "rep2":
     case "rep3":
-      return deals.filter((deal) => deal.salesRepId === roleId);
+      return deals.filter((deal) => SALES_REP_ALIASES[deal.salesRepId ?? ""] === SALES_REP_ALIASES[roleId]);
     case "cro":
       return deals;
     case "coo":
@@ -192,7 +193,7 @@ export function deskStats(store: CrmStore, roleId: OfficeRoleId): DeskStats {
     if (handoff.status !== "pending") return false;
     if (roleId === "rep1" || roleId === "rep2" || roleId === "rep3") {
       const source = store.deals.find((deal) => deal.id === handoff.fromDealId);
-      return source ? withSalesRep(source).salesRepId === roleId : false;
+      return source ? SALES_REP_ALIASES[withSalesRep(source).salesRepId ?? ""] === SALES_REP_ALIASES[roleId] : false;
     }
     return true;
   }).length;
@@ -238,10 +239,37 @@ export function roleQueue(store: CrmStore, roleId: OfficeRoleId) {
 
 export function normalizeStoreDeals(store: CrmStore): boolean {
   let changed = false;
-  store.deals = store.deals.map((deal) => {
-    if (deal.salesRepId) return deal;
+  if (!store.adSpend) {
+    store.adSpend = [];
     changed = true;
-    return withSalesRep(deal);
+  }
+  const salesRule = store.routingRules.find((rule) => rule.id === "rule_sales");
+  if (salesRule?.segments.includes("Commercial")) {
+    store.routingRules = store.routingRules.map((rule) =>
+      rule.id === "rule_sales"
+        ? { ...rule, name: "Residential solar sales → MagGen Energy", segments: ["Residential"] }
+        : rule,
+    );
+    if (!store.routingRules.some((rule) => rule.id === "rule_commercial")) {
+      store.routingRules.push({
+        id: "rule_commercial",
+        name: "Commercial, industrial, and EPCC → Handyman Group",
+        description: "Commercial, industrial, BIPV, solar farm, and EPCC enquiries are owned by Handyman Group.",
+        enabled: true,
+        priority: 20,
+        targetEntityId: "handyman",
+        segments: ["Commercial", "EPCC", "Solar Farm"],
+        states: [],
+        intents: ["sales", "epcc", "solar_farm"],
+        keywords: ["commercial", "industrial", "factory", "epcc", "bipv", "solar farm"],
+      });
+    }
+    changed = true;
+  }
+  store.deals = store.deals.map((deal) => {
+    const normalized = normalizeDeal(withSalesRep(deal));
+    if (JSON.stringify(normalized) !== JSON.stringify(deal)) changed = true;
+    return normalized;
   });
   return changed;
 }

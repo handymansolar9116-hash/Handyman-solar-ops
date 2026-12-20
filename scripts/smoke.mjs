@@ -35,6 +35,10 @@ assert(Array.isArray(pms.employees) && pms.employees.length > 0, "PMS overview s
 assert(pms.partialSync === false, "preview PMS sync should not be marked partial");
 assert(typeof pms.summary.suspendedStaff === "number", "PMS overview should report suspended staff");
 
+const analytics = await req("/api/analytics?period=monthly&entity=all&channel=all");
+assert(typeof analytics.totalLeads === "number", "analytics should return lead counts");
+assert(typeof analytics.adSpendMyr === "number", "analytics should return ad spend");
+
 const ping = await req("/api/gps/ping", {
   method: "POST",
   headers: { "Content-Type": "application/json" },
@@ -127,9 +131,10 @@ assert(created.deal.entityId === "maggen", "created sales lead should land on Ma
 const moved = await req(`/api/deals/${created.deal.id}`, {
   method: "PATCH",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ stage: "Won / Scheduled" }),
+  body: JSON.stringify({ stage: "Install Slot" }),
 });
-assert(moved.deal.stage === "Won / Scheduled", "stage move failed");
+assert(moved.deal.stage === "Install Slot", "stage move failed");
+assert(moved.deal.originalSource, "original source should be stored");
 
 const assistant = await req(`/api/deals/${created.deal.id}/assistant`, {
   method: "POST",
@@ -160,15 +165,17 @@ assert(capture.entityId === "maggen", "website residential lead should route to 
 
 const office = await req("/api/virtual-office?role=rep1");
 assert(office.desks.length === 10, "virtual office should expose 10 desks");
-assert(office.queue.deals.every((deal) => deal.salesRepId === "rep1" || !deal.salesRepId), "rep1 queue should be residential assignments");
+assert(office.queue.deals.every((deal) => deal.salesRepId === "rep-1-residential" || !deal.salesRepId), "rep1 queue should be residential assignments");
 const capturedDeal = await req(`/api/deals/${capture.id}`);
-assert(capturedDeal.deal.salesRepId === "rep1", "new residential intake should auto-assign Sales Rep 1");
+assert(capturedDeal.deal.salesRepId === "rep-1-residential", "new residential intake should auto-assign Sales Rep 1");
+assert(capturedDeal.deal.originalSource, "capture should store immutable original source");
 const reassigned = await req(`/api/deals/${capture.id}`, {
   method: "PATCH",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify({ salesRepId: "rep2" }),
+  body: JSON.stringify({ salesRepId: "rep-2-commercial" }),
 });
-assert(reassigned.deal.salesRepId === "rep2", "lead reassignment should persist");
+assert(reassigned.deal.salesRepId === "rep-2-commercial", "lead reassignment should persist");
+assert(reassigned.deal.originalSource === capturedDeal.deal.originalSource, "handoff-style edits must not overwrite original source");
 await req(`/api/deals/${capture.id}`, { method: "DELETE" });
 
 const unauth = await fetch(`${base}/api/leads/intake`, {
@@ -202,6 +209,27 @@ if (webhookToken) {
     }),
   });
   assert(intake.entityId === "drsolar", "O&M webhook lead should route to Dr. Solar");
+  const slugLead = await req("/api/leads", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${webhookToken}`,
+    },
+    body: JSON.stringify({
+      contactName: "Slug Smoke",
+      phone: "+6012-777 8888",
+      state: "Penang",
+      segment: "industrial",
+      monthlyBillRm: 2400,
+      estimatedKwp: 40,
+      source: "Website - EZSolar",
+      referenceCode: "EZ-1001",
+      utm_source: "google",
+      utm_campaign: "ci-rooftop",
+    }),
+  });
+  assert(slugLead.entityId === "handyman", "industrial website lead should route to Handyman Group");
+  assert(slugLead.originalSource === "Website - EZSolar", "EZSolar source should be preserved");
 }
 
 const handoffs = await req("/api/handoffs");

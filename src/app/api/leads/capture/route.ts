@@ -14,7 +14,7 @@ export async function POST(request: Request) {
   }
   try {
     const payload = await readJson<IntakePayload>(request);
-    const deal = await createIntakeLead(payload, "Website");
+    const deal = await createIntakeLead(payload, "Website - Inquiry");
     return jsonOk(
       {
         id: deal.id,

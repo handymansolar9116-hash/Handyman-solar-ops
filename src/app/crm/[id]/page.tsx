@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AssistantPanel } from "@/components/AssistantPanel";
+import { LifecyclePanel } from "@/components/LifecyclePanel";
 import { DealForm, dealToForm, type DealFormValues } from "@/components/DealForm";
 import { useAppData } from "@/components/AppDataProvider";
 import { ENTITIES, SALES_REPS } from "@/lib/constants";
@@ -140,6 +141,14 @@ export default function DealDetailPage() {
           <DealForm initial={dealToForm(deal)} submitLabel="Save changes" onSubmit={save} onCancel={() => setEditing(false)} />
         </section>
       ) : null}
+
+      <LifecyclePanel
+        deal={deal}
+        onSaved={async () => {
+          await load();
+          await refresh();
+        }}
+      />
 
       <AssistantPanel dealId={deal.id} />
 

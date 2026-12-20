@@ -50,7 +50,7 @@ export function computeKpis(store: CrmStore, entity: EntityFilter = "all"): Dash
     .reduce((sum, deal) => sum + weightedValue(deal), 0);
   const pipelineKwp = deals.filter(isOpenPipeline).reduce((sum, deal) => sum + deal.systemKwp, 0);
   const installedKwp = deals
-    .filter((deal) => deal.stage === "Installation" || deal.stage === "Handover & O&M")
+    .filter((deal) => deal.stage === "Installation" || deal.stage === "Completion & Balance" || deal.stage === "Handover & O&M" || deal.stage === "Review & Referral")
     .reduce((sum, deal) => sum + deal.systemKwp, 0);
   const overdueFollowUps = deals.filter(
     (deal) =>
@@ -102,12 +102,20 @@ export function pipelineByStage(store: CrmStore, entity: EntityFilter = "all") {
   const deals = filterDeals(store.deals, entity).filter((deal) => deal.status !== "lost");
   const stages = [
     "New Lead",
+    "Qualification",
+    "Sales Outreach",
     "Site Survey",
     "Quotation / RFQ",
+    "Docs & Deposit",
+    "Engineering Review",
     "SEDA / TNB / NEM Approval",
-    "Won / Scheduled",
+    "Install Slot",
+    "Material Prep",
+    "T-7 Progress Payment",
     "Installation",
+    "Completion & Balance",
     "Handover & O&M",
+    "Review & Referral",
   ] as const;
   return stages.map((stage) => ({
     stage,

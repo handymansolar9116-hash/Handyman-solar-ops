@@ -24,6 +24,19 @@ export const DEFAULT_ROUTING_RULES: RoutingRule[] = [
     keywords: ["o&m", "maintenance", "servicing", "cleaning", "training", "academy"],
   },
   {
+    id: "rule_commercial",
+    name: "Commercial, industrial, and EPCC → Handyman Group",
+    description:
+      "Commercial, industrial, BIPV, solar farm, and EPCC enquiries are owned by Handyman Group.",
+    enabled: true,
+    priority: 20,
+    targetEntityId: "handyman",
+    segments: ["Commercial", "EPCC", "Solar Farm"],
+    states: [],
+    intents: ["sales", "epcc", "solar_farm"],
+    keywords: ["commercial", "industrial", "factory", "epcc", "bipv", "solar farm"],
+  },
+  {
     id: "rule_epcc_farm",
     name: "EPCC and solar farm → Handyman Group",
     description:
@@ -64,13 +77,13 @@ export const DEFAULT_ROUTING_RULES: RoutingRule[] = [
   },
   {
     id: "rule_sales",
-    name: "B2B / B2C solar sales → MagGen Energy",
+    name: "Residential solar sales → MagGen Energy",
     description:
-      "New residential and commercial sales leads are owned by the MagGen Energy sales team.",
+      "New residential sales leads are owned by the MagGen Energy sales team.",
     enabled: true,
     priority: 50,
     targetEntityId: "maggen",
-    segments: ["Residential", "Commercial"],
+    segments: ["Residential"],
     states: [],
     intents: ["sales"],
     keywords: ["quote", "quotation", "residential", "commercial", "sales"],
@@ -133,12 +146,18 @@ export function fallbackRoute(
       reason: "O&M and training default to Dr. Solar.",
     };
   }
-  if (segment === "EPCC" || segment === "Solar Farm" || intent === "epcc" || intent === "solar_farm") {
+  if (
+    segment === "Commercial" ||
+    segment === "EPCC" ||
+    segment === "Solar Farm" ||
+    intent === "epcc" ||
+    intent === "solar_farm"
+  ) {
     return {
       entityId: "handyman",
       ruleId: null,
       ruleName: "Fallback: Handyman Group",
-      reason: "EPCC and solar farm work defaults to Handyman Group.",
+      reason: "Commercial, EPCC, and solar farm work defaults to Handyman Group.",
     };
   }
   if (intent === "installation") {

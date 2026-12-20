@@ -7,6 +7,7 @@ import { DealForm, type DealFormValues } from "@/components/DealForm";
 import { useAppData } from "@/components/AppDataProvider";
 import { ENTITIES } from "@/lib/constants";
 import { formatKwp, formatMyr, isOverdue } from "@/lib/format";
+import { SALES_REP_ALIASES } from "@/lib/constants";
 import { DEAL_STAGES, type Deal, type DealStage } from "@/lib/types";
 
 export default function CrmPage() {
@@ -31,7 +32,7 @@ function CrmBoard() {
     return rows.filter((deal) => {
       if (entity !== "all" && deal.entityId !== entity) return false;
       if (entityParam && deal.entityId !== entityParam) return false;
-      if (repFilter && deal.salesRepId !== repFilter) return false;
+      if (repFilter && SALES_REP_ALIASES[deal.salesRepId ?? ""] !== SALES_REP_ALIASES[repFilter] && deal.salesRepId !== repFilter) return false;
       const hay = `${deal.title} ${deal.customerName} ${deal.city} ${deal.state} ${deal.owner}`.toLowerCase();
       return hay.includes(query.toLowerCase());
     });

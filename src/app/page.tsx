@@ -9,6 +9,7 @@ import { EntityRevenueChart, PipelineStageChart } from "@/components/DashboardCh
 
 export default function DashboardPage() {
   const { data, loading, error, entity } = useAppData();
+  const [funnel, setFunnel] = useState<{ adSpendMyr: number; totalLeads: number; roas: number; loaClosePct: number } | null>(null);
   const [workforce, setWorkforce] = useState<{
     mode: string;
     averageScore: number;
@@ -18,6 +19,17 @@ export default function DashboardPage() {
   } | null>(null);
 
   useEffect(() => {
+    void fetch("/api/analytics?period=monthly&entity=all&channel=all")
+      .then((response) => response.json())
+      .then((json) =>
+        setFunnel({
+          adSpendMyr: json.adSpendMyr ?? 0,
+          totalLeads: json.totalLeads ?? 0,
+          roas: json.roas ?? 0,
+          loaClosePct: json.loaClosePct ?? 0,
+        }),
+      )
+      .catch(() => undefined);
     void fetch("/api/pms/overview")
       .then((response) => response.json())
       .then((json) =>
@@ -84,6 +96,15 @@ export default function DashboardPage() {
           </div>
         </div>
       </section>
+
+      {funnel ? (
+        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Kpi label="Monthly ad spend" value={formatMyr(funnel.adSpendMyr, true)} hint="Logged Meta, TikTok, Google, offline" />
+          <Kpi label="Period leads" value={String(funnel.totalLeads)} hint="Created or updated this month" />
+          <Kpi label="LOA close" value={`${funnel.loaClosePct}%`} hint="Signed LOA or paid deposit" />
+          <Kpi label="ROAS" value={String(funnel.roas)} hint="Collected payments / ad spend" />
+        </section>
+      ) : null}
 
       {workforce ? (
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

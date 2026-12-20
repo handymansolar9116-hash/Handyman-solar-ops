@@ -105,7 +105,7 @@ export default function CapturePage() {
           </label>
           <label className="text-sm font-semibold">
             Lead source
-            <select className="field mt-1" name="source" defaultValue="Website">
+            <select className="field mt-1" name="source" defaultValue="Website - Inquiry">
               {CAPTURE_SOURCES.map((source) => (
                 <option key={source}>{source}</option>
               ))}

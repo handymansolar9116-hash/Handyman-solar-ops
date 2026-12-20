@@ -1,4 +1,5 @@
 import { DEFAULT_ROUTING_RULES } from "./routing";
+import { normalizeDeal } from "./lifecycle";
 import type {
   Activity,
   CrmStore,
@@ -26,7 +27,7 @@ function deal(
     status?: Deal["status"];
   },
 ): Deal {
-  const closed = ["Won / Scheduled", "Installation", "Handover & O&M"].includes(partial.stage);
+  const closed = ["Won / Scheduled", "Install Slot", "Material Prep", "T-7 Progress Payment", "Installation", "Completion & Balance", "Handover & O&M", "Review & Referral"].includes(partial.stage);
   return {
     ...partial,
     status: partial.status ?? (closed ? "won" : "open"),
@@ -97,7 +98,7 @@ const deals: Deal[] = [
     city: "Shah Alam",
     systemKwp: 680,
     valueMyr: 1_420_000,
-    stage: "Won / Scheduled",
+    stage: "Install Slot",
     owner: "Hafiz Ismail",
     source: "MagGen handoff",
     nextFollowUpAt: iso(12, 22),
@@ -235,7 +236,7 @@ const deals: Deal[] = [
     city: "Johor Bahru",
     systemKwp: 320,
     valueMyr: 742_000,
-    stage: "Won / Scheduled",
+    stage: "Install Slot",
     owner: "Farid Hassan",
     source: "Cold outreach",
     nextFollowUpAt: iso(12, 19),
@@ -442,7 +443,7 @@ const deals: Deal[] = [
     city: "Nilai",
     systemKwp: 180,
     valueMyr: 396_000,
-    stage: "Won / Scheduled",
+    stage: "Install Slot",
     owner: "Kumar Selvam",
     source: "MagGen handoff",
     nextFollowUpAt: iso(12, 16),
@@ -557,7 +558,7 @@ const deals: Deal[] = [
     city: "Shah Alam",
     systemKwp: 0,
     valueMyr: 96_000,
-    stage: "Won / Scheduled",
+    stage: "Install Slot",
     owner: "Siti Zulaikha",
     source: "Academy website",
     nextFollowUpAt: iso(12, 22),
@@ -969,7 +970,36 @@ export function createSeedStore(): CrmStore {
   return {
     version: 1,
     usingSampleData: true,
-    deals: structuredClone(deals),
+    deals: structuredClone(deals).map((item, index) => {
+      const stages = ["New Lead", "Qualification", "Sales Outreach", "Site Survey", "Quotation / RFQ", "Docs & Deposit", "Engineering Review", "SEDA / TNB / NEM Approval", "Install Slot", "Material Prep", "T-7 Progress Payment", "Installation", "Completion & Balance", "Handover & O&M", "Review & Referral"] as const;
+      const stage = item.status === "won" ? stages[8 + (index % 7)] : stages[index % 8];
+      return normalizeDeal({
+        ...item,
+        stage,
+        originalSource: item.source,
+        monthlyBillMyr: item.monthlyBillMyr ?? 420,
+        propertyType: item.segment === "Residential" ? "Landed" : "Commercial",
+        roofType: "Metal",
+        ownershipStatus: "Owned",
+        installTimeline: "0-3 months",
+        whatsappStatus: index % 3 === 0 ? "Replied" : "Sent",
+        isPhysicalSalesAgent: index === 3,
+        agentTier: index === 3 ? "Gold" : null,
+        agentCommissionRate: index === 3 ? 0.03 : null,
+        referredByCode: index === 5 ? "HM-REF-SAMPLE" : null,
+        confirmedInstallDate: item.status === "won" ? iso(12, 24) : null,
+        depositStatus: item.status === "won" ? "Paid" : "Unbilled",
+        progressStatus: item.status === "won" ? (index % 2 === 0 ? "Paid" : "Invoiced") : "Unbilled",
+        balanceStatus: item.status === "won" && index % 3 === 0 ? "Paid" : "Unbilled",
+      });
+    }),
+    adSpend: [
+      { id: "ad-1", date: "2026-12-02", entityId: "maggen", channel: "Meta Ads", amountMyr: 4200, notes: "Residential lead gen", isSample: true },
+      { id: "ad-2", date: "2026-12-08", entityId: "maggen", channel: "TikTok Ads", amountMyr: 1800, notes: "EZSolar calculator", isSample: true },
+      { id: "ad-3", date: "2026-12-11", entityId: "handyman", channel: "Google Ads", amountMyr: 2600, notes: "Commercial search", isSample: true },
+      { id: "ad-4", date: "2026-11-18", entityId: "genesis", channel: "Meta Ads", amountMyr: 900, notes: "Southern installs", isSample: true },
+      { id: "ad-5", date: "2026-10-06", entityId: "drsolar", channel: "Offline/Referral", amountMyr: 400, notes: "Academy open day", isSample: true },
+    ],
     activities: structuredClone(activities),
     routingRules: structuredClone(DEFAULT_ROUTING_RULES),
     handoffs: structuredClone(handoffs),
@@ -996,6 +1026,7 @@ export function emptyStore(): CrmStore {
     omContracts: [],
     cohorts: [],
     enrollments: [],
+    adSpend: [],
     settings: {
       autoCreateHandoffs: true,
       autoCompleteHandoffs: false,

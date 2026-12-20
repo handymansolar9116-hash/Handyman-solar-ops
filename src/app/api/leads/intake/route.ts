@@ -26,6 +26,12 @@ export async function POST(request: Request) {
         entityId: deal.entityId,
         entityName: ENTITIES[deal.entityId].legalName,
         source: deal.source,
+        originalSource: deal.originalSource,
+        referenceCode: deal.referenceCode ?? null,
+        assignedEntity: deal.assignedEntity ?? deal.entityId,
+        salesRepId: deal.salesRepId,
+        leadScore: deal.leadScore,
+        leadTier: deal.leadTier,
       },
       201,
     );

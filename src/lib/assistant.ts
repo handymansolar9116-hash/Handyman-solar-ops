@@ -13,19 +13,19 @@ function ruleBased(deal: Deal, kind: AssistantKind): AssistantResult {
   const first = greeting(deal);
 
   if (kind === "whatsapp") {
-    const bodyByStage: Record<Deal["stage"], string> = {
+    const bodyByStage: Partial<Record<Deal["stage"], string>> = {
       "New Lead": `Salam ${first}, this is ${deal.owner} from ${entity.name}. Thank you for enquiring about a ${size} ${deal.segment.toLowerCase()} solar system in ${deal.city}, ${deal.state}. Indicative investment is ${value}. May I book a site survey this week?`,
       "Site Survey": `Hi ${first}, ${deal.owner} from ${entity.name} here. We have completed / scheduled the site survey for your ${size} system in ${deal.city}. I will send the quotation shortly. Any shading, roof, or TNB meter constraints we should capture?`,
       "Quotation / RFQ": `Hi ${first}, following up on the ${value} quotation for your ${size} system. Happy to walk through panel brand, inverter, workmanship warranty, and SEDA/NEM timeline. Shall we lock a review call tomorrow?`,
       "SEDA / TNB / NEM Approval": `Hi ${first}, your ${size} project is now in SEDA / TNB / NEM approval. ${entity.name} is tracking the submission. I will update you as soon as the authority feedback arrives.`,
-      "Won / Scheduled": `Hi ${first}, thank you for confirming the ${value} project. Installation is being scheduled for ${deal.city}. Please share preferred access dates and site PIC contact.`,
+      "Install Slot": `Hi ${first}, thank you for confirming the ${value} project. Installation is being scheduled for ${deal.city}. Please share preferred access dates and site PIC contact.`,
       Installation: `Hi ${first}, installation of your ${size} system in ${deal.city} is underway with ${entity.name}. We will share daily progress and the commissioning window.`,
       "Handover & O&M": `Hi ${first}, congratulations on handover of your ${size} system. Dr. Solar can activate preventive maintenance so generation stays on target. Shall I send the O&M proposal?`,
     };
     return {
       kind,
       title: "WhatsApp follow-up",
-      body: bodyByStage[deal.stage],
+      body: bodyByStage[deal.stage] ?? `Hi ${first}, ${deal.owner} from ${entity.name} is following up on your ${size} ${deal.segment.toLowerCase()} project in ${deal.city}. Current stage: ${deal.stage}.`,
       source: "rules",
     };
   }
@@ -114,12 +114,14 @@ function stageEmailParagraph(deal: Deal): string {
       return "Please review the commercial offer. We can refine equipment options or payment milestones before SEDA / TNB submission.";
     case "SEDA / TNB / NEM Approval":
       return "Authority approval is in progress. Installation will be scheduled as soon as the relevant consent is received.";
-    case "Won / Scheduled":
+    case "Install Slot":
       return "Thank you for the award. Our installation partner will confirm mobilisation dates and site requirements.";
     case "Installation":
       return "Works are in progress. We will notify you ahead of testing, TNB inspection, and commissioning.";
     case "Handover & O&M":
       return "The system has been handed over. Dr. Solar can maintain generation performance under an annual O&M contract.";
+    default:
+      return `Your project is currently at ${deal.stage}. We will update you on the next milestone.`;
   }
 }
 

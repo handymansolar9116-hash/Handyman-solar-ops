@@ -6,6 +6,7 @@ import {
   Activity,
   Building2,
   ClipboardCheck,
+  ChartColumn,
   LayoutDashboard,
   Building,
   MapPinned,
@@ -20,6 +21,7 @@ import type { EntityFilter } from "@/lib/types";
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/crm", label: "Pipeline", icon: Building2 },
+  { href: "/analytics", label: "Ads", icon: ChartColumn },
   { href: "/virtual-office", label: "Office", icon: Building },
   { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/operations", label: "Operations", icon: Activity },
@@ -37,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen pb-36 md:pb-8">
+    <div className="min-h-screen pb-44 md:pb-8">
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[rgba(244,239,230,0.92)] backdrop-blur">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
           <Link href="/" className="flex items-center gap-3">

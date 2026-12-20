@@ -1,4 +1,5 @@
 import { CLOSED_WON_STAGES, SEGMENT_INTENT } from "./constants";
+import { canonicalSalesRep, canonicalStage, docsComplete, normalizeDeal, referralCodeFor, standardizeSource } from "./lifecycle";
 import { assignSalesRep } from "./office";
 import { createId, nowIso } from "./ids";
 import { installerForState, routeLead } from "./routing";
@@ -68,7 +69,7 @@ function ensureJobForDeal(store: CrmStore, deal: Deal): InstallationJob {
     scheduledStart: nowIso(),
     milestones: {
       siteSurvey: true,
-      seda: deal.stage !== "Won / Scheduled",
+      seda: deal.stage !== "Install Slot",
       tnb: deal.stage === "Installation" || deal.stage === "Handover & O&M",
       installation: deal.stage === "Installation" || deal.stage === "Handover & O&M",
       commissioning: deal.stage === "Handover & O&M",
@@ -87,7 +88,7 @@ function maybeCreateHandoff(store: CrmStore, deal: Deal): Handoff | null {
 
   if (
     deal.entityId === "maggen" &&
-    deal.stage === "Won / Scheduled" &&
+    deal.stage === "Install Slot" &&
     deal.status === "won"
   ) {
     const exists = store.handoffs.find(
@@ -174,11 +175,12 @@ export async function createDeal(input: NewDealInput): Promise<Deal> {
       city: input.city,
       systemKwp: Number(input.systemKwp) || 0,
       valueMyr: Number(input.valueMyr) || 0,
-      stage: input.stage ?? "New Lead",
+      stage: canonicalStage(input.stage ?? "New Lead"),
       status: "open",
       owner: input.owner,
-      salesRepId: input.salesRepId ?? assignSalesRep({ entityId, segment: input.segment }),
-      source: input.source || "Manual",
+      salesRepId: canonicalSalesRep(input.salesRepId ?? undefined) ?? assignSalesRep({ entityId, segment: input.segment }),
+      source: standardizeSource(input.source || "Other"),
+      originalSource: standardizeSource(input.source || "Other"),
       nextFollowUpAt: input.nextFollowUpAt ?? null,
       notes: input.notes ?? "",
       isSample: false,
@@ -190,6 +192,7 @@ export async function createDeal(input: NewDealInput): Promise<Deal> {
       updatedAt: timestamp,
       wonAt: null,
     };
+    created = normalizeDeal(created);
     markWonIfNeeded(created);
     store.deals.unshift(created);
     addActivity(
@@ -214,7 +217,32 @@ export async function updateDeal(
   await updateStore((store) => {
     const deal = findDeal(store, id);
     const previousStage = deal.stage;
-    Object.assign(deal, patch, { id: deal.id, updatedAt: nowIso() });
+    const originalSource = deal.originalSource ?? deal.source;
+    const safePatch = { ...patch };
+    delete safePatch.originalSource;
+    Object.assign(deal, safePatch, {
+      id: deal.id,
+      originalSource,
+      stage: safePatch.stage ? canonicalStage(safePatch.stage) : deal.stage,
+      salesRepId: safePatch.salesRepId ? canonicalSalesRep(safePatch.salesRepId) : deal.salesRepId,
+      source: safePatch.source ? standardizeSource(String(safePatch.source)) : deal.source,
+      updatedAt: nowIso(),
+    });
+    Object.assign(deal, normalizeDeal(deal));
+    if (docsComplete(deal) && (deal.stage === "Docs & Deposit" || deal.engineeringStatus === "Not Started")) {
+      deal.engineeringStatus = deal.engineeringStatus === "Not Started" ? "In Review" : deal.engineeringStatus;
+      if (deal.stage === "Docs & Deposit") deal.stage = "Engineering Review";
+    }
+    if (deal.sedaStatus === "Approved" && deal.stage === "SEDA / TNB / NEM Approval") {
+      deal.stage = "Install Slot";
+    }
+    if (deal.confirmedInstallDate && !deal.materialPrepStatus) {
+      deal.materialPrepStatus = "Pending";
+      if (deal.stage === "Install Slot") deal.stage = "Material Prep";
+    }
+    if (deal.stage === "Handover & O&M" || deal.stage === "Review & Referral") {
+      deal.referralCode ??= referralCodeFor(deal.id);
+    }
     markWonIfNeeded(deal);
     if (patch.stage && patch.stage !== previousStage) {
       addActivity(
@@ -226,7 +254,7 @@ export async function updateDeal(
     } else {
       addActivity(store, deal.id, "note", "Deal details updated.");
     }
-    if (deal.stage === "Installation" || deal.stage === "Won / Scheduled") {
+    if (deal.stage === "Installation" || deal.stage === "Install Slot" || deal.stage === "Material Prep" || deal.stage === "T-7 Progress Payment") {
       if (deal.entityId !== "maggen" || deal.stage === "Installation") {
         ensureJobForDeal(store, deal);
       }
@@ -277,10 +305,11 @@ function completeHandoffInStore(store: CrmStore, handoffId: string): Handoff {
       title: `${source.title} — installation`,
       entityId: handoff.toEntityId,
       intent: "installation",
-      stage: "Won / Scheduled",
+      stage: "Install Slot",
+      originalSource: source.originalSource ?? source.source,
       status: "won",
       owner: handoff.toEntityId === "genesis" ? "Kumar Selvam" : "Hafiz Ismail",
-      source: "MagGen handoff",
+      source: "Partner / EPCC",
       notes: `Created from MagGen deal ${source.id}. ${source.notes}`.trim(),
       isSample: false,
       parentDealId: source.id,
@@ -312,7 +341,8 @@ function completeHandoffInStore(store: CrmStore, handoffId: string): Handoff {
       status: "open",
       valueMyr: Math.max(1800, Math.round(source.systemKwp * 85)),
       owner: "Siti Zulaikha",
-      source: "Installation handover",
+      source: "Partner / EPCC",
+      originalSource: source.originalSource ?? source.source,
       notes: `O&M lead generated after handover of ${source.title}.`,
       isSample: false,
       parentDealId: source.id,

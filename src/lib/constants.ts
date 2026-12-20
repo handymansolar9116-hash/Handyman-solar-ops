@@ -70,35 +70,58 @@ export const SOUTHERN_STATES: MalaysianState[] = [
 ];
 
 export const STAGE_PROBABILITY: Record<DealStage, number> = {
-  "New Lead": 0.1,
+  "New Lead": 0.08,
+  Qualification: 0.12,
+  "Sales Outreach": 0.18,
   "Site Survey": 0.25,
   "Quotation / RFQ": 0.4,
+  "Docs & Deposit": 0.55,
+  "Engineering Review": 0.62,
   "SEDA / TNB / NEM Approval": 0.7,
-  "Won / Scheduled": 1,
+  "Install Slot": 1,
+  "Material Prep": 1,
+  "T-7 Progress Payment": 1,
   Installation: 1,
+  "Completion & Balance": 1,
   "Handover & O&M": 1,
+  "Review & Referral": 1,
 };
 
 export const CLOSED_WON_STAGES: DealStage[] = [
-  "Won / Scheduled",
+  "Install Slot",
+  "Material Prep",
+  "T-7 Progress Payment",
   "Installation",
+  "Completion & Balance",
   "Handover & O&M",
+  "Review & Referral",
 ];
 
 export const OPEN_PIPELINE_STAGES: DealStage[] = [
   "New Lead",
+  "Qualification",
+  "Sales Outreach",
   "Site Survey",
   "Quotation / RFQ",
+  "Docs & Deposit",
+  "Engineering Review",
   "SEDA / TNB / NEM Approval",
 ];
 
 export const CAPTURE_SOURCES = [
-  "Website",
-  "Facebook Ad",
-  "TikTok Ad",
-  "Referral",
+  "Website - Inquiry",
+  "Website - EZSolar",
+  "Meta Ads",
+  "TikTok Ads",
+  "Google Ads",
+  "WhatsApp Direct",
+  "Client Referral",
   "Other",
 ] as const;
+
+export const LEGACY_STAGES: Record<string, DealStage> = {
+  "Won / Scheduled": "Install Slot",
+};
 
 export const SEGMENT_INTENT: Record<Segment, LeadIntent> = {
   Residential: "sales",
@@ -142,24 +165,33 @@ export const SALES_REPS: Record<
   SalesRepId,
   { id: SalesRepId; name: string; shortName: string; focus: string }
 > = {
-  rep1: {
-    id: "rep1",
+  "rep-1-residential": {
+    id: "rep-1-residential",
     name: "Sales Rep 1 — Residential Solar (MagGen)",
     shortName: "Sales Rep 1",
     focus: "Homeowner solar, EZSolar calculator leads, TNB Domestic RP4, NEM/SELCO packages",
   },
-  rep2: {
-    id: "rep2",
+  "rep-2-commercial": {
+    id: "rep-2-commercial",
     name: "Sales Rep 2 — Commercial & EPCC (B2B)",
     shortName: "Sales Rep 2",
     focus: "C&I rooftops, BIPV, solar farms, investor EPCC, tenders and fabrication",
   },
-  rep3: {
-    id: "rep3",
+  "rep-3-southern-drsolar": {
+    id: "rep-3-southern-drsolar",
     name: "Sales Rep 3 — Southern & Dr. Solar",
     shortName: "Sales Rep 3",
     focus: "Genesis Solar southern installs plus Dr. Solar O&M and academy enrolments",
   },
+};
+
+export const SALES_REP_ALIASES: Record<string, SalesRepId> = {
+  rep1: "rep-1-residential",
+  rep2: "rep-2-commercial",
+  rep3: "rep-3-southern-drsolar",
+  "rep-1-residential": "rep-1-residential",
+  "rep-2-commercial": "rep-2-commercial",
+  "rep-3-southern-drsolar": "rep-3-southern-drsolar",
 };
 
 export const CREWS = [
