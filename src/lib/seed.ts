@@ -1022,4 +1022,6 @@ export type NewDealInput = {
   source: string;
   nextFollowUpAt?: string | null;
   notes?: string;
+  fromIntake?: boolean;
+  monthlyBillMyr?: number | null;
 };

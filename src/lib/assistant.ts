@@ -123,9 +123,25 @@ function stageEmailParagraph(deal: Deal): string {
   }
 }
 
-async function llmGenerate(deal: Deal, kind: AssistantKind): Promise<string | null> {
+function redactedDealContext(deal: Deal) {
+  return {
+    entityId: deal.entityId,
+    segment: deal.segment,
+    intent: deal.intent,
+    state: deal.state,
+    stage: deal.stage,
+    systemKwp: deal.systemKwp,
+    valueMyr: deal.valueMyr,
+  };
+}
+
+async function llmGenerate(
+  deal: Deal,
+  kind: AssistantKind,
+  allowExternalAi: boolean,
+): Promise<string | null> {
   const apiKey = process.env.LLM_API_KEY || process.env.OPENAI_API_KEY;
-  if (!apiKey) return null;
+  if (!allowExternalAi || !apiKey) return null;
 
   const baseUrl = (process.env.LLM_BASE_URL || "https://api.openai.com/v1").replace(/\/$/, "");
   const model = process.env.LLM_MODEL || "gpt-4o-mini";
@@ -144,11 +160,11 @@ async function llmGenerate(deal: Deal, kind: AssistantKind): Promise<string | nu
         {
           role: "system",
           content:
-            "You write concise Malaysian solar CRM follow-ups. Use RM for currency, kWp for system size, and keep a professional WhatsApp or email tone. Return only the ready-to-copy message.",
+            "You write concise Malaysian solar CRM follow-ups. Use RM for currency, kWp for system size, and keep a professional WhatsApp or email tone. Return only the ready-to-copy message. Do not invent customer names, phone numbers, or emails.",
         },
         {
           role: "user",
-          content: `Kind: ${kind}\nDeal JSON: ${JSON.stringify(deal)}\nDraft to improve:\n${fallback.body}`,
+          content: `Kind: ${kind}\nRedacted deal context: ${JSON.stringify(redactedDealContext(deal))}\nDraft to improve:\n${fallback.body}`,
         },
       ],
     }),
@@ -164,10 +180,11 @@ async function llmGenerate(deal: Deal, kind: AssistantKind): Promise<string | nu
 export async function generateAssistant(
   deal: Deal,
   kind: AssistantKind,
+  allowExternalAi = false,
 ): Promise<AssistantResult> {
   const local = ruleBased(deal, kind);
   try {
-    const llm = await llmGenerate(deal, kind);
+    const llm = await llmGenerate(deal, kind, allowExternalAi);
     if (llm) {
       return { ...local, body: llm, source: "llm" };
     }

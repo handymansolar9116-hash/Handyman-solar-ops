@@ -104,6 +104,7 @@ textarea {
   border-radius: 12px;
   padding: 0.65rem 0.75rem;
   color: var(--ink);
+  font-size: 16px;
 }
 
 .field:focus {

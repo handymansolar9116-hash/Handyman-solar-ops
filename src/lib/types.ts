@@ -75,6 +75,8 @@ export type Deal = {
   isSample: boolean;
   parentDealId: string | null;
   countsTowardRevenue: boolean;
+  fromIntake?: boolean;
+  monthlyBillMyr?: number | null;
   createdAt: string;
   updatedAt: string;
   wonAt: string | null;

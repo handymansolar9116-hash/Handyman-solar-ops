@@ -110,6 +110,59 @@ const assistant = await req(`/api/deals/${created.deal.id}/assistant`, {
   body: JSON.stringify({ kind: "whatsapp" }),
 });
 assert(typeof assistant.body === "string" && assistant.body.includes("RM"), "assistant should mention RM");
+assert(assistant.source === "rules", "assistant should default to the local rule engine");
+
+const capture = await req("/api/leads/capture", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    contactName: "Capture Smoke",
+    company: "",
+    phone: "+6012-333 4444",
+    email: "capture.smoke@example.my",
+    state: "Selangor",
+    segment: "Residential",
+    systemKwp: 9.6,
+    monthlyBillMyr: 380,
+    source: "Website",
+    notes: "Smoke capture form",
+  }),
+});
+assert(capture.id, "capture should return a lead id");
+assert(capture.entityId === "maggen", "website residential lead should route to MagGen");
+
+const unauth = await fetch(`${base}/api/leads/intake`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    contactName: "Webhook Smoke",
+    phone: "+6012-555 6666",
+    state: "Johor",
+    segment: "O&M",
+    source: "Facebook",
+  }),
+});
+assert(unauth.status === 401 || unauth.status === 503, "intake without a valid secret must be rejected");
+
+const webhookToken = process.env.SOLAR_OPS_LEAD_WEBHOOK_TOKEN || process.env.SMOKE_WEBHOOK_TOKEN;
+if (webhookToken) {
+  const intake = await req("/api/leads/intake", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${webhookToken}`,
+    },
+    body: JSON.stringify({
+      contactName: "Webhook Smoke",
+      phone: "+6012-555 6666",
+      state: "Pahang",
+      segment: "O&M",
+      source: "TikTok",
+      notes: "Preventive maintenance",
+    }),
+  });
+  assert(intake.entityId === "drsolar", "O&M webhook lead should route to Dr. Solar");
+}
 
 const handoffs = await req("/api/handoffs");
 const pending = handoffs.handoffs.find(

@@ -182,6 +182,8 @@ export async function createDeal(input: NewDealInput): Promise<Deal> {
       isSample: false,
       parentDealId: null,
       countsTowardRevenue: true,
+      fromIntake: Boolean(input.fromIntake),
+      monthlyBillMyr: input.monthlyBillMyr ?? null,
       createdAt: timestamp,
       updatedAt: timestamp,
       wonAt: null,

@@ -9,6 +9,7 @@ export function AssistantPanel({ dealId }: { dealId: string }) {
   const [result, setResult] = useState<AssistantResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [allowExternalAi, setAllowExternalAi] = useState(false);
 
   async function generate(nextKind = kind) {
     setLoading(true);
@@ -16,7 +17,7 @@ export function AssistantPanel({ dealId }: { dealId: string }) {
     const response = await fetch(`/api/deals/${dealId}/assistant`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: nextKind }),
+      body: JSON.stringify({ kind: nextKind, allowExternalAi }),
     });
     const json = (await response.json()) as AssistantResult;
     setResult(json);
@@ -27,8 +28,17 @@ export function AssistantPanel({ dealId }: { dealId: string }) {
     <section className="card p-5">
       <h2 className="text-lg font-semibold">AI follow-up & proposal assistant</h2>
       <p className="mt-1 text-sm text-[var(--muted)]">
-        Rule-based Malaysian solar copy works immediately. Set `LLM_API_KEY` or `OPENAI_API_KEY` to upgrade the same panel.
+        Rule-based Malaysian solar copy is the default. Optional AI runs only if you opt in below, and only redacted deal context is sent.
       </p>
+      <label className="mt-3 flex items-start gap-2 text-sm">
+        <input
+          className="mt-1"
+          type="checkbox"
+          checked={allowExternalAi}
+          onChange={(event) => setAllowExternalAi(event.target.checked)}
+        />
+        Allow optional external AI to rewrite this message using redacted deal context only
+      </label>
       <div className="mt-3 flex flex-wrap gap-2">
         {ASSISTANT_KINDS.map((item) => (
           <button

@@ -26,6 +26,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const { entity, setEntity, data } = useAppData();
   const sample = data?.store.usingSampleData;
 
+  if (pathname.startsWith("/capture")) {
+    return <>{children}</>;
+  }
+
   return (
     <div className="min-h-screen pb-24 md:pb-8">
       <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[rgba(244,239,230,0.92)] backdrop-blur">

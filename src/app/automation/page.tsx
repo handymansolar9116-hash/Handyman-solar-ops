@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
 import { ENTITIES, INTENT_LABELS } from "@/lib/constants";
 import {
@@ -25,12 +25,35 @@ export default function AutomationPage() {
     notes: "Need a home solar quotation",
   });
   const [match, setMatch] = useState<RoutingMatch | null>(null);
+  const [recentLeads, setRecentLeads] = useState<
+    Array<{
+      id: string;
+      title: string;
+      contactName: string;
+      entityId: string;
+      state: string;
+      segment: string;
+      source: string;
+    }>
+  >([]);
+  const [copied, setCopied] = useState<string | null>(null);
+  const captureUrl =
+    typeof window === "undefined" ? "/capture" : `${window.location.origin}/capture`;
+  const intakeUrl =
+    typeof window === "undefined" ? "/api/leads/intake" : `${window.location.origin}/api/leads/intake`;
 
   const currentRules = rules ?? data?.store.routingRules ?? [];
   const pending = useMemo(
     () => data?.store.handoffs.filter((item) => item.status === "pending") ?? [],
     [data],
   );
+
+  useEffect(() => {
+    void fetch("/api/leads/recent", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((json: { leads?: typeof recentLeads }) => setRecentLeads(json.leads ?? []))
+      .catch(() => setRecentLeads([]));
+  }, [data]);
 
   if (!data) return <p className="text-sm text-[var(--muted)]">Loading automation…</p>;
 
@@ -42,6 +65,61 @@ export default function AutomationPage() {
           Route new leads by scope and region, then hand won sales to installers and completed jobs to Dr. Solar.
         </p>
       </div>
+
+      <section className="card p-5">
+        <h2 className="text-lg font-semibold">Intake & webhooks</h2>
+        <p className="mt-1 text-sm text-[var(--muted)]">
+          Website and ad leads land here, then auto-route to the right group company.
+        </p>
+        <div className="mt-3 space-y-3 text-sm">
+          <CopyRow
+            label="Capture page"
+            value={captureUrl}
+            copied={copied}
+            onCopy={setCopied}
+          />
+          <CopyRow
+            label="Webhook URL"
+            value={intakeUrl}
+            copied={copied}
+            onCopy={setCopied}
+          />
+          <pre className="overflow-x-auto rounded-2xl bg-[var(--paper)] p-4 text-xs leading-6">{`POST ${intakeUrl}
+Authorization: Bearer <SOLAR_OPS_LEAD_WEBHOOK_TOKEN>
+Content-Type: application/json
+
+{
+  "contactName": "Aisha Rahman",
+  "company": "",
+  "phone": "+6012-000 1111",
+  "email": "aisha@example.my",
+  "state": "Selangor",
+  "segment": "Residential",
+  "systemKwp": 10.5,
+  "monthlyBillMyr": 450,
+  "source": "Facebook",
+  "notes": "From lead ad"
+}
+
+Use the same payload from Facebook Lead Ads, TikTok Lead Gen, Zapier, Make, or n8n.
+Map source to Website, Facebook, TikTok, Gmail RFQ, Market Search, or Referral.`}</pre>
+        </div>
+        <div className="mt-4 space-y-2">
+          <h3 className="font-semibold">Recent captured leads</h3>
+          {recentLeads.length === 0 ? (
+            <p className="text-sm text-[var(--muted)]">No website or webhook leads yet.</p>
+          ) : (
+            recentLeads.map((lead) => (
+              <a key={lead.id} href={`/crm/${lead.id}`} className="block rounded-2xl border border-[var(--line)] p-3">
+                <p className="font-semibold">{lead.title}</p>
+                <p className="text-sm text-[var(--muted)]">
+                  {lead.contactName} · {lead.segment} · {lead.state} · {lead.source} · {lead.entityId}
+                </p>
+              </a>
+            ))
+          )}
+        </div>
+      </section>
 
       <section className="card p-5">
         <h2 className="text-lg font-semibold">Test / simulate lead routing</h2>
@@ -298,6 +376,37 @@ export default function AutomationPage() {
           )}
         </div>
       </section>
+    </div>
+  );
+}
+
+function CopyRow({
+  label,
+  value,
+  copied,
+  onCopy,
+}: {
+  label: string;
+  value: string;
+  copied: string | null;
+  onCopy: (value: string | null) => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2 rounded-2xl border border-[var(--line)] p-3 md:flex-row md:items-center md:justify-between">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--muted)]">{label}</p>
+        <p className="break-all font-semibold">{value}</p>
+      </div>
+      <button
+        type="button"
+        className="btn btn-ghost"
+        onClick={async () => {
+          await navigator.clipboard.writeText(value);
+          onCopy(label);
+        }}
+      >
+        {copied === label ? "Copied" : "Copy"}
+      </button>
     </div>
   );
 }

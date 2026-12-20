@@ -17,7 +17,8 @@ Production-ready AI automation CRM and operations dashboard for **Handyman Group
 - Malaysia solar stages: New Lead → Site Survey → Quotation / RFQ → SEDA / TNB / NEM Approval → Won / Scheduled → Installation → Handover & O&M
 - Auto-routing rules with an editable UI and lead-routing simulator
 - Cross-entity handoffs: MagGen win → Handyman or Genesis installation job; installation handover → Dr. Solar O&M lead. Installation handoff deals stay operational and do not double-count the original sales revenue.
-- Follow-up assistant for WhatsApp, email, RFQ checklists, and O&M reminders (rule-based by default, optional LLM)
+- Follow-up assistant for WhatsApp, email, RFQ checklists, and O&M reminders (rule-based by default, optional LLM with explicit opt-in and redacted context)
+- Website lead capture at `/capture` and authenticated `POST /api/leads/intake` for Facebook, TikTok, Zapier, Make, and n8n
 - Installation jobs, O&M contracts / renewal alerts, and Dr. Solar academy cohorts
 - Sample Malaysian solar data, clearly badged, with reset and clear actions
 - Mobile layout for iPhone review
@@ -52,6 +53,12 @@ npm run smoke
 ```
 
 The first request seeds the CRM document if the database is empty. Local development stores that data in `.pglite/`, which is gitignored. Published hosting keeps the same records in the app Postgres database.
+
+## Lead capture and webhooks
+
+Open `/capture` for the public enquiry form. Website submissions post to `/api/leads/capture`, auto-route, and save in Postgres.
+
+Ad platforms and automation tools should `POST /api/leads/intake` with `Authorization: Bearer <token>`. The token is the `SOLAR_OPS_LEAD_WEBHOOK_TOKEN` app secret. Copy it from the Secrets card; it is never stored in the repository.
 
 ## Optional LLM assistant
 

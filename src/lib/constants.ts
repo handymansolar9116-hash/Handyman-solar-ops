@@ -91,6 +91,14 @@ export const OPEN_PIPELINE_STAGES: DealStage[] = [
   "SEDA / TNB / NEM Approval",
 ];
 
+export const CAPTURE_SOURCES = [
+  "Website",
+  "Facebook Ad",
+  "TikTok Ad",
+  "Referral",
+  "Other",
+] as const;
+
 export const SEGMENT_INTENT: Record<Segment, LeadIntent> = {
   Residential: "sales",
   Commercial: "sales",
