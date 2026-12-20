@@ -1,0 +1,164 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  Activity,
+  Building2,
+  LayoutDashboard,
+  SunMedium,
+  Workflow,
+} from "lucide-react";
+import { ENTITY_LIST } from "@/lib/constants";
+import { cn } from "@/lib/format";
+import { useAppData } from "./AppDataProvider";
+import type { EntityFilter } from "@/lib/types";
+
+const NAV = [
+  { href: "/", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/crm", label: "Pipeline", icon: Building2 },
+  { href: "/automation", label: "Automation", icon: Workflow },
+  { href: "/operations", label: "Operations", icon: Activity },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const { entity, setEntity, data } = useAppData();
+  const sample = data?.store.usingSampleData;
+
+  return (
+    <div className="min-h-screen pb-24 md:pb-8">
+      <header className="sticky top-0 z-30 border-b border-[var(--line)] bg-[rgba(244,239,230,0.92)] backdrop-blur">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
+          <Link href="/" className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--navy)] text-[var(--gold-2)]">
+              <SunMedium size={20} />
+            </span>
+            <span>
+              <span className="block text-[11px] font-semibold uppercase tracking-[0.18em] text-[var(--muted)]">
+                Handyman Group
+              </span>
+              <span className="block text-sm font-semibold md:text-base">
+                Solar Ops CRM
+              </span>
+            </span>
+          </Link>
+          <nav className="hidden items-center gap-1 md:flex">
+            {NAV.map((item) => {
+              const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "rounded-full px-3 py-2 text-sm font-semibold",
+                    active ? "bg-[var(--navy)] text-white" : "text-[var(--muted)] hover:bg-white",
+                  )}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3 scrollbar-thin">
+          <FilterChip
+            active={entity === "all"}
+            onClick={() => setEntity("all")}
+            label="All Group"
+          />
+          {ENTITY_LIST.map((item) => (
+            <FilterChip
+              key={item.id}
+              active={entity === item.id}
+              onClick={() => setEntity(item.id as EntityFilter)}
+              label={item.shortName}
+            />
+          ))}
+        </div>
+      </header>
+
+      {sample ? (
+        <div className="mx-auto max-w-7xl px-4 pt-4">
+          <div className="card flex flex-col gap-2 px-3 py-2.5 md:flex-row md:items-center md:justify-between md:px-4 md:py-3">
+            <p className="text-xs md:text-sm">
+              <span className="badge mr-2 bg-[var(--gold-2)] text-[#3d2d08]">SAMPLE DATA</span>
+              Realistic Malaysian solar records are loaded so the group dashboard is usable immediately.
+            </p>
+            <div className="flex flex-wrap gap-2">
+              <SeedButton action="reset" label="Reset sample data" />
+              <SeedButton action="clear" label="Clear and add real records" />
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <main className="mx-auto max-w-7xl px-4 py-5">{children}</main>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--line)] bg-[rgba(255,253,248,0.96)] px-2 py-2 md:hidden">
+        <div className="grid grid-cols-4 gap-1">
+          {NAV.map((item) => {
+            const Icon = item.icon;
+            const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "flex flex-col items-center gap-1 rounded-2xl px-2 py-2 text-[11px] font-semibold",
+                  active ? "bg-[var(--navy)] text-white" : "text-[var(--muted)]",
+                )}
+              >
+                <Icon size={18} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
+    </div>
+  );
+}
+
+function FilterChip({
+  active,
+  onClick,
+  label,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-semibold",
+        active ? "bg-[var(--navy)] text-white" : "bg-white text-[var(--muted)] border border-[var(--line)]",
+      )}
+    >
+      {label}
+    </button>
+  );
+}
+
+function SeedButton({ action, label }: { action: "reset" | "clear"; label: string }) {
+  const { refresh } = useAppData();
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost"
+      onClick={async () => {
+        await fetch("/api/seed", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        });
+        await refresh();
+      }}
+    >
+      {label}
+    </button>
+  );
+}

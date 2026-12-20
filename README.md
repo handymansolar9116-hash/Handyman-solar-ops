@@ -1,1 +1,112 @@
-# Handyman-solar-ops
+# Handyman Group Solar Ops CRM
+
+Production-ready AI automation CRM and operations dashboard for **Handyman Group Sdn Bhd** and its operating companies.
+
+| Entity | Mandate | Annual target |
+| --- | --- | --- |
+| Handyman Group Sdn Bhd | Residential, commercial, solar farm, and EPCC installations | RM18,000,000 |
+| MagGen Energy Sdn Bhd | B2B and B2C solar sales | RM12,000,000 |
+| Genesis Solar Energy Sdn Bhd | Southern Malaysia installation (Johor, Melaka, Negeri Sembilan) | RM3,000,000 |
+| Dr. Solar | Peninsular Malaysia O&M and training academy | RM2,000,000 |
+| **Group** | Combined | **RM35,000,000** |
+
+## What v1 includes
+
+- Executive group revenue dashboard with entity cards, RM KPIs, and charts
+- Multi-entity CRM with global entity filter, Kanban, searchable table, and full deal CRUD
+- Malaysia solar stages: New Lead → Site Survey → Quotation / RFQ → SEDA / TNB / NEM Approval → Won / Scheduled → Installation → Handover & O&M
+- Auto-routing rules with an editable UI and lead-routing simulator
+- Cross-entity handoffs: MagGen win → Handyman or Genesis installation job; installation handover → Dr. Solar O&M lead. Installation handoff deals stay operational and do not double-count the original sales revenue.
+- Follow-up assistant for WhatsApp, email, RFQ checklists, and O&M reminders (rule-based by default, optional LLM)
+- Installation jobs, O&M contracts / renewal alerts, and Dr. Solar academy cohorts
+- Sample Malaysian solar data, clearly badged, with reset and clear actions
+- Mobile layout for iPhone review
+
+## Stack
+
+- Next.js App Router, TypeScript, Tailwind CSS
+- API routes under `src/app/api`
+- Local JSON repository in `src/lib/store.ts` (`data/crm-store.json`)
+- Repository interface ready to swap for Supabase / Postgres
+
+## Setup
+
+```bash
+npm install
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+Production:
+
+```bash
+npm run build
+npm start
+```
+
+Smoke tests (app must already be running):
+
+```bash
+npm run smoke
+```
+
+The first request seeds `data/crm-store.json` if the file is missing. That folder is gitignored so live edits stay on the machine running the app.
+
+## Optional LLM assistant
+
+The assistant works with no API key. To upgrade generation, set:
+
+```bash
+LLM_API_KEY=...
+# or OPENAI_API_KEY=...
+LLM_BASE_URL=https://api.openai.com/v1
+LLM_MODEL=gpt-4o-mini
+```
+
+If the LLM call fails, the app falls back to the rule-based Malaysian solar templates.
+
+## Routing defaults
+
+1. O&M / servicing / training → Dr. Solar
+2. EPCC / solar farm → Handyman Group
+3. Installation in Johor, Melaka, Negeri Sembilan → Genesis Solar
+4. Installation elsewhere in Peninsular Malaysia → Handyman Group
+5. B2B / B2C sales → MagGen Energy
+
+Rules are stored with the CRM data and can be edited in **Automation**.
+
+## Persistence and Supabase migration
+
+v1 uses a JSON file store behind `CrmRepository`:
+
+```ts
+read(): Promise<CrmStore>
+write(store: CrmStore): Promise<void>
+update(mutator: (store: CrmStore) => void): Promise<CrmStore>
+```
+
+To move to Supabase / Postgres later:
+
+1. Create tables that match `src/lib/types.ts`: `deals`, `activities`, `routing_rules`, `handoffs`, `jobs`, `om_contracts`, `cohorts`, `enrollments`, `settings`.
+2. Implement `PostgresRepository` with the same `CrmRepository` interface, using parameterised queries.
+3. Point `getRepository()` at the new class when `DATABASE_URL` or `SUPABASE_URL` is set.
+4. Keep API routes and UI unchanged; they already talk to the repository / operations layer rather than the file path.
+5. Seed once from `createSeedStore()` or import live records, then turn off the sample-data banner by clearing sample rows.
+
+Suggested Supabase notes:
+
+- Enable Row Level Security and restrict writes to authenticated group operators.
+- Store RM values as `numeric` and kWp as `numeric`.
+- Keep `entity_id`, `stage`, and `state` as check-constrained text columns matching the TypeScript unions.
+- Use a server-side service role only in API routes; never expose it to the browser.
+
+## Scripts
+
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Local development |
+| `npm run build` | Production compile |
+| `npm start` | Serve the production build |
+| `npm run lint` | ESLint |
+| `npm run smoke` | API smoke tests against `SMOKE_BASE_URL` (default `http://127.0.0.1:3000`) |
