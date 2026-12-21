@@ -34,6 +34,26 @@ assert(pms.summary.fieldCrew > 0, "PMS overview should include field crew");
 assert(Array.isArray(pms.employees) && pms.employees.length > 0, "PMS overview should include a roster");
 assert(pms.partialSync === false, "preview PMS sync should not be marked partial");
 assert(typeof pms.summary.suspendedStaff === "number", "PMS overview should report suspended staff");
+const pmsAgain = await req("/api/pms/overview");
+assert(pmsAgain.syncedAt === pms.syncedAt, "repeated PMS overview loads should reuse the cached snapshot");
+assert(pmsAgain.lastAttemptedAt === pms.lastAttemptedAt, "repeated PMS overview loads should not start another sync attempt");
+
+const leadsBefore = (await req("/api/bootstrap?entity=all")).store.deals.length;
+const unauthLead = await fetch(`${base}/api/leads`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ contactName: "No Token", phone: "+6012-000 1111", state: "Selangor", segment: "residential" }),
+});
+assert(unauthLead.status === 401 || unauthLead.status === 503, "lead webhook must reject missing tokens");
+const leadsAfter = (await req("/api/bootstrap?entity=all")).store.deals.length;
+assert(leadsAfter === leadsBefore, "rejected lead webhook must not create a deal");
+
+const unauthGps = await fetch(`${base}/api/gps/ping`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", Authorization: "Bearer wrong-token" },
+  body: JSON.stringify({ workerId: "pms-hg-01", lat: 3.07, lng: 101.52 }),
+});
+assert(unauthGps.ok, "signed-in field check-in may still post GPS");
 
 const analytics = await req("/api/analytics?period=monthly&entity=all&channel=all");
 assert(typeof analytics.totalLeads === "number", "analytics should return lead counts");
@@ -162,6 +182,31 @@ const capture = await req("/api/leads/capture", {
 });
 assert(capture.id, "capture should return a lead id");
 assert(capture.entityId === "maggen", "website residential lead should route to MagGen");
+const captureAgain = await req("/api/leads/capture", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    contactName: "Capture Smoke",
+    phone: "+6012-333 4444",
+    state: "Selangor",
+    segment: "Residential",
+    source: "Website",
+    referenceCode: "SMOKE-REF-1",
+  }),
+});
+const captureDup = await req("/api/leads/capture", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    contactName: "Capture Smoke Again",
+    phone: "+6012-333 4444",
+    state: "Selangor",
+    segment: "Residential",
+    source: "Website",
+    referenceCode: "SMOKE-REF-1",
+  }),
+});
+assert(captureDup.id === captureAgain.id, "duplicate referenceCode should reuse the existing lead");
 
 const office = await req("/api/virtual-office?role=rep1");
 assert(office.desks.length === 10, "virtual office should expose 10 desks");
@@ -177,6 +222,7 @@ const reassigned = await req(`/api/deals/${capture.id}`, {
 assert(reassigned.deal.salesRepId === "rep-2-commercial", "lead reassignment should persist");
 assert(reassigned.deal.originalSource === capturedDeal.deal.originalSource, "handoff-style edits must not overwrite original source");
 await req(`/api/deals/${capture.id}`, { method: "DELETE" });
+await req(`/api/deals/${captureAgain.id}`, { method: "DELETE" });
 
 const unauth = await fetch(`${base}/api/leads/intake`, {
   method: "POST",

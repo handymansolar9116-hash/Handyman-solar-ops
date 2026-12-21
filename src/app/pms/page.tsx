@@ -57,7 +57,11 @@ export default function PmsPage() {
           disabled={syncing}
           onClick={async () => {
             setSyncing(true);
-            await fetch("/api/pms/sync", { method: "POST" });
+            const response = await fetch("/api/pms/sync", { method: "POST" });
+            if (response.status === 429) {
+              setSyncing(false);
+              return;
+            }
             await load();
             setSyncing(false);
           }}

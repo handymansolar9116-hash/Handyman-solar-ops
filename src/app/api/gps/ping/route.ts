@@ -7,14 +7,13 @@ import { requireViewer } from "@/lib/viewer";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const limit = await enforceRateLimit(clientBucket(request, "gps-ping"), 120, 60);
-  if (!limit.ok) return jsonError("Too many GPS pings. Please retry shortly.", 429);
-
   const webhookOk = gpsWebhookAuthorized(request);
   if (!webhookOk) {
     const viewer = await requireViewer(request);
     if (viewer instanceof Response) return viewer;
   }
+  const limit = await enforceRateLimit(clientBucket(request, "gps-ping"), 120, 60);
+  if (!limit.ok) return jsonError("Too many GPS pings. Please retry shortly.", 429);
 
   try {
     const body = await readJson<Record<string, unknown>>(request);

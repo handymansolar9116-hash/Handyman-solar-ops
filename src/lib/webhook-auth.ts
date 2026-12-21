@@ -5,7 +5,11 @@ function digest(value: string): Buffer {
 }
 
 export function readWebhookSecret(): string {
-  return process.env.SOLAR_OPS_LEAD_WEBHOOK_TOKEN?.trim() ?? "";
+  return (
+    process.env.CRM_WEBHOOK_TOKEN?.trim() ||
+    process.env.SOLAR_OPS_LEAD_WEBHOOK_TOKEN?.trim() ||
+    ""
+  );
 }
 
 export function extractPresentedSecret(request: Request): string {

@@ -7,15 +7,15 @@ import { readWebhookSecret, webhookAuthorized } from "@/lib/webhook-auth";
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const limit = await enforceRateLimit(clientBucket(request, "intake"), 30, 60);
-  if (!limit.ok) {
-    return jsonError("Too many intake requests. Please retry shortly.", 429);
-  }
   if (!readWebhookSecret()) {
     return jsonError("Lead intake webhook secret is not configured.", 503);
   }
   if (!webhookAuthorized(request)) {
     return jsonError("Unauthorized", 401);
+  }
+  const limit = await enforceRateLimit(clientBucket(request, "intake"), 30, 60);
+  if (!limit.ok) {
+    return jsonError("Too many intake requests. Please retry shortly.", 429);
   }
   try {
     const payload = await readJson<IntakePayload>(request);

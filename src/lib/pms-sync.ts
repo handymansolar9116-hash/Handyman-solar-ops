@@ -97,12 +97,30 @@ function periodKey(row: Row): number {
   return (num(row, "period_year") ?? 0) * 100 + (num(row, "period_month") ?? 0);
 }
 
-export async function syncPms(): Promise<PmsSnapshot> {
+export async function syncPms(options?: { manual?: boolean }): Promise<PmsSnapshot> {
   if (!configured()) {
+    const cached = await readCacheRow();
+    if (cached) return snapshotFromRow(cached);
     const preview = previewPmsSnapshot();
     await saveSnapshot(preview);
     return preview;
   }
+
+  const cached = await readCacheRow();
+  const cooldown = options?.manual ? MANUAL_SYNC_COOLDOWN_MS : AUTO_SYNC_COOLDOWN_MS;
+  if (cached && attemptedRecently(cached, cooldown)) {
+    return snapshotFromRow(cached);
+  }
+
+  return runSingleFlight(async () => {
+    const latest = await readCacheRow();
+    if (latest && attemptedRecently(latest, cooldown)) return snapshotFromRow(latest);
+    await markAttempt(null);
+    return performLiveSync();
+  });
+}
+
+async function performLiveSync(): Promise<PmsSnapshot> {
 
   const failures: string[] = [];
   try {
@@ -323,11 +341,29 @@ async function syncProjectGeofences(companyById: Map<string, Row>, failures: str
   return `${located.length} PMS project sites synced`;
 }
 
+const AUTO_SYNC_COOLDOWN_MS = 5 * 60 * 1000;
+const MANUAL_SYNC_COOLDOWN_MS = 30 * 1000;
+
+type SyncGate = {
+  inFlight: Promise<PmsSnapshot> | null;
+};
+
+const gate = globalThis as unknown as { pmsSyncGate?: SyncGate };
+
+function syncGate(): SyncGate {
+  gate.pmsSyncGate ??= { inFlight: null };
+  return gate.pmsSyncGate;
+}
+
 async function saveSnapshot(snapshot: PmsSnapshot) {
   const source = snapshot.mode !== "live" ? "preview" : snapshot.partialSync ? "supabase_partial" : "supabase_live";
+  const preview = source === "preview";
   await sql(
-    `insert into pms_sync_cache (id, synced_at, source, summary_json, employees_json, performance_json, safety_json, error_message)
-     values ('latest', now(), $1, $2::jsonb, $3::jsonb, $4::jsonb, $5::jsonb, $6)
+    `insert into pms_sync_cache (
+       id, synced_at, source, summary_json, employees_json, performance_json, safety_json, error_message,
+       is_preview, last_attempted_at, last_synced_at, last_error
+     )
+     values ('latest', now(), $1, $2::jsonb, $3::jsonb, $4::jsonb, $5::jsonb, $6, $7, now(), now(), $6)
      on conflict (id) do update set
        synced_at = excluded.synced_at,
        source = excluded.source,
@@ -335,7 +371,11 @@ async function saveSnapshot(snapshot: PmsSnapshot) {
        employees_json = excluded.employees_json,
        performance_json = excluded.performance_json,
        safety_json = excluded.safety_json,
-       error_message = excluded.error_message`,
+       error_message = excluded.error_message,
+       is_preview = excluded.is_preview,
+       last_attempted_at = excluded.last_attempted_at,
+       last_synced_at = excluded.last_synced_at,
+       last_error = excluded.last_error`,
     [
       source,
       JSON.stringify({ ...snapshot.summary, partialSync: snapshot.partialSync }),
@@ -343,40 +383,95 @@ async function saveSnapshot(snapshot: PmsSnapshot) {
       JSON.stringify(snapshot.leaderboard),
       JSON.stringify(snapshot.safety),
       snapshot.errorMessage,
+      preview,
     ],
   );
 }
 
-export async function readPmsOverview(): Promise<PmsSnapshot> {
-  const rows = await sql<{
-    source: string;
-    synced_at: string;
-    summary_json: (PmsSnapshot["summary"] & { partialSync?: boolean }) | string;
-    employees_json: PmsEmployee[] | string;
-    performance_json: PmsSnapshot["leaderboard"] | string;
-    safety_json: PmsSnapshot["safety"] | string;
-    error_message: string | null;
-  }>("select * from pms_sync_cache where id = 'latest'");
-  if (!rows[0]) return syncPms();
-  if (configured() && rows[0].source !== "supabase_live" && rows[0].source !== "supabase_partial") return syncPms();
+async function markAttempt(error: string | null) {
+  await sql(
+    `update pms_sync_cache
+     set last_attempted_at = now(), last_error = $1
+     where id = 'latest'`,
+    [error],
+  );
+}
+
+type CacheRow = {
+  source: string;
+  synced_at: string;
+  summary_json: (PmsSnapshot["summary"] & { partialSync?: boolean }) | string;
+  employees_json: PmsEmployee[] | string;
+  performance_json: PmsSnapshot["leaderboard"] | string;
+  safety_json: PmsSnapshot["safety"] | string;
+  error_message: string | null;
+  is_preview?: boolean;
+  last_attempted_at?: string | null;
+  last_synced_at?: string | null;
+  last_error?: string | null;
+};
+
+async function readCacheRow(): Promise<CacheRow | null> {
+  const rows = await sql<CacheRow>("select * from pms_sync_cache where id = 'latest'");
+  return rows[0] ?? null;
+}
+
+function snapshotFromRow(row: CacheRow): PmsSnapshot {
   const parse = <T,>(value: T | string): T => (typeof value === "string" ? (JSON.parse(value) as T) : value);
-  const summary = parse(rows[0].summary_json);
-  const live = rows[0].source === "supabase_live" || rows[0].source === "supabase_partial";
+  const summary = parse(row.summary_json);
+  const live = row.source === "supabase_live" || row.source === "supabase_partial";
   return {
     mode: live ? "live" : "preview",
-    partialSync: rows[0].source === "supabase_partial" || Boolean(summary.partialSync),
-    syncedAt: rows[0].synced_at,
-    errorMessage: rows[0].error_message,
+    partialSync: row.source === "supabase_partial" || Boolean(summary.partialSync),
+    syncedAt: row.synced_at,
+    errorMessage: row.error_message,
     summary: {
       ...summary,
       suspendedStaff: summary.suspendedStaff ?? 0,
     },
-    employees: parse(rows[0].employees_json).map((row) => ({
-      ...row,
-      suspended: Boolean(row.suspended),
-      suspendedUntil: row.suspendedUntil ?? null,
+    employees: parse(row.employees_json).map((item) => ({
+      ...item,
+      suspended: Boolean(item.suspended),
+      suspendedUntil: item.suspendedUntil ?? null,
     })),
-    leaderboard: parse(rows[0].performance_json),
-    safety: parse(rows[0].safety_json),
+    leaderboard: parse(row.performance_json),
+    safety: parse(row.safety_json),
+  };
+}
+
+function attemptedRecently(row: CacheRow | null, windowMs: number): boolean {
+  const stamp = row?.last_attempted_at ?? row?.synced_at;
+  if (!stamp) return false;
+  return Date.now() - new Date(stamp).getTime() < windowMs;
+}
+
+async function runSingleFlight(task: () => Promise<PmsSnapshot>): Promise<PmsSnapshot> {
+  const current = syncGate();
+  if (current.inFlight) return current.inFlight;
+  current.inFlight = task().finally(() => {
+    current.inFlight = null;
+  });
+  return current.inFlight;
+}
+
+export async function readPmsOverview(): Promise<PmsSnapshot & { lastAttemptedAt: string | null; isPreview: boolean }> {
+  const cached = await readCacheRow();
+  if (!configured()) {
+    if (cached) {
+      return { ...snapshotFromRow(cached), lastAttemptedAt: cached.last_attempted_at ?? cached.synced_at, isPreview: true };
+    }
+    const preview = await syncPms();
+    return { ...preview, lastAttemptedAt: preview.syncedAt, isPreview: true };
+  }
+
+  if (!cached) {
+    const fresh = await syncPms();
+    return { ...fresh, lastAttemptedAt: fresh.syncedAt, isPreview: fresh.mode !== "live" };
+  }
+
+  return {
+    ...snapshotFromRow(cached),
+    lastAttemptedAt: cached.last_attempted_at ?? cached.synced_at,
+    isPreview: cached.source === "preview" || cached.is_preview === true,
   };
 }

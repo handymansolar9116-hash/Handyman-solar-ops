@@ -146,6 +146,11 @@ export async function createIntakeLead(
   const intent: LeadIntent = SEGMENT_INTENT[segment];
   const source = normalizeSource(payload.source, fallbackSource);
   const store = await readStore();
+  const referenceCode = payload.referenceCode?.trim() ?? "";
+  if (referenceCode) {
+    const existing = store.deals.find((deal) => deal.referenceCode === referenceCode);
+    if (existing) return existing;
+  }
   const routed = routeLead(
     {
       customerName: company || contactName,
