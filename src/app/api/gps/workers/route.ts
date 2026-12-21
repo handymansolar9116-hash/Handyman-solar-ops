@@ -1,11 +1,11 @@
 import { getWorker, listWorkers } from "@/lib/gps";
 import { jsonError, jsonOk } from "@/lib/http";
-import { requireViewer } from "@/lib/viewer";
+import { requireManagement } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const viewer = await requireViewer(request);
+  const viewer = await requireManagement(request);
   if (viewer instanceof Response) return viewer;
   const workerId = new URL(request.url).searchParams.get("workerId");
   if (workerId) {

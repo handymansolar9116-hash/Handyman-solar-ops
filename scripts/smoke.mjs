@@ -29,6 +29,14 @@ const health = await req("/api/health");
 assert(health.ok === true, "health check failed");
 assert(health.deals > 0, "expected seeded deals");
 
+const staffHeaders = { "x-smoke-role": "staff", "x-smoke-email": "staff@example.com" };
+for (const path of ["/api/gps/workers", "/api/gps/sites", "/api/pms/overview", "/api/access/roles"]) {
+  const denied = await fetch(`${base}${path}`, { headers: staffHeaders });
+  assert(denied.status === 403, `${path} should forbid staff`);
+}
+const managementOverview = await fetch(`${base}/api/pms/overview`, { headers: { "x-smoke-role": "management" } });
+assert(managementOverview.ok, "management should read PMS overview");
+
 const pms = await req("/api/pms/overview");
 assert(pms.summary.fieldCrew > 0, "PMS overview should include field crew");
 assert(Array.isArray(pms.employees) && pms.employees.length > 0, "PMS overview should include a roster");
@@ -76,6 +84,38 @@ const ping = await req("/api/gps/ping", {
 });
 assert(ping.ok === true, "GPS ping should be accepted");
 assert(ping.worker.status === "on_site", "a ping at the site center should be on site");
+const staffPing = await fetch(`${base}/api/gps/ping`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", ...staffHeaders },
+  body: JSON.stringify({
+    workerId: "pms-hg-02",
+    employeeCode: "HG-1188",
+    fullName: "Jason Lim",
+    entityId: "handyman",
+    assignedSiteId: "site-shah-alam",
+    lat: 3.0733,
+    lng: 101.5185,
+  }),
+});
+assert(staffPing.ok, "staff should be able to share their own first GPS ping");
+const staffSpoof = await fetch(`${base}/api/gps/ping`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", "x-smoke-role": "staff", "x-smoke-email": "other-staff@example.com" },
+  body: JSON.stringify({
+    workerId: "pms-hg-02",
+    employeeCode: "HG-1188",
+    lat: 3.0733,
+    lng: 101.5185,
+  }),
+});
+assert(staffSpoof.status === 403, "staff must not post GPS for another worker");
+
+const oversized = await fetch(`${base}/api/leads`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ notes: "x".repeat(70_000) }),
+});
+assert(oversized.status === 413, "oversized JSON should return 413");
 
 const workers = await req("/api/gps/workers");
 assert(workers.workers.some((row) => row.workerId === "pms-hg-01"), "GPS workers should include the checked-in crew");

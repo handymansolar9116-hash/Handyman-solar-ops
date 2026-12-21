@@ -25,15 +25,16 @@ export default function VirtualOfficePage() {
 
   useEffect(() => {
     void fetch("/api/pms/overview")
-      .then((response) => response.json())
-      .then((json) =>
+      .then((response) => (response.ok ? response.json() : null))
+      .then((json) => {
+        if (!json) return;
         setWorkforce({
           averageScore: json.summary?.averageScore ?? 0,
           fieldCrew: json.summary?.fieldCrew ?? 0,
           onSite: json.gps?.onSite ?? 0,
           mode: json.mode ?? "preview",
-        }),
-      )
+        });
+      })
       .catch(() => undefined);
   }, []);
 

@@ -24,11 +24,10 @@ export default function FieldGpsPage() {
   const lastPingRef = useRef(0);
 
   useEffect(() => {
-    void Promise.all([fetch("/api/pms/overview"), fetch("/api/gps/sites")]).then(async ([pmsRes, siteRes]) => {
-      const pms = await pmsRes.json();
-      const siteJson = await siteRes.json();
-      setEmployees((pms.employees ?? []).filter((row: PmsEmployee) => row.isFieldRole && !row.suspended));
-      setSites(siteJson.sites ?? []);
+    void fetch("/api/gps/checkin-options").then(async (response) => {
+      const json = await response.json();
+      setEmployees(json.employees ?? []);
+      setSites(json.sites ?? []);
     });
     const nav = navigator as Navigator & { getBattery?: () => Promise<BatteryManager> };
     void nav.getBattery?.().then((manager) => setBattery(Math.round(manager.level * 100)));

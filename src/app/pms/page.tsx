@@ -6,12 +6,21 @@ import { ENTITIES } from "@/lib/constants";
 import type { PmsSnapshot } from "@/lib/pms-preview";
 import type { WorkerLocation } from "@/lib/gps";
 import type { EntityId } from "@/lib/types";
+import { ManagementGate } from "@/components/ManagementGate";
 
 type Overview = PmsSnapshot & {
   gps: { onSite: number; tracked: number; simulator: boolean };
 };
 
 export default function PmsPage() {
+  return (
+    <ManagementGate>
+      <PmsScreen />
+    </ManagementGate>
+  );
+}
+
+function PmsScreen() {
   const [data, setData] = useState<Overview | null>(null);
   const [workers, setWorkers] = useState<WorkerLocation[]>([]);
   const [entity, setEntity] = useState<EntityId | "all">("all");

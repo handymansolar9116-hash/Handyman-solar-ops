@@ -31,16 +31,17 @@ export default function DashboardPage() {
       )
       .catch(() => undefined);
     void fetch("/api/pms/overview")
-      .then((response) => response.json())
-      .then((json) =>
+      .then((response) => (response.ok ? response.json() : null))
+      .then((json) => {
+        if (!json) return;
         setWorkforce({
           mode: json.mode,
           averageScore: json.summary?.averageScore ?? 0,
           fieldCrew: json.summary?.fieldCrew ?? 0,
           onSite: json.gps?.onSite ?? 0,
           safetyViolations: json.summary?.safetyViolations ?? 0,
-        }),
-      )
+        });
+      })
       .catch(() => undefined);
   }, []);
 

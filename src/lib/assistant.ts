@@ -125,6 +125,13 @@ function stageEmailParagraph(deal: Deal): string {
   }
 }
 
+function redactPii(text: string): string {
+  return text
+    .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, "[redacted email]")
+    .replace(/(\+?6?0\d[\d\s-]{7,}\d)/g, "[redacted phone]")
+    .replace(/\b\d{1,4}\s+[A-Za-z0-9.'-]+(?:\s+[A-Za-z0-9.'-]+){0,4}\s+(?:jalan|lorong|persiaran|street|road|taman)\b/gi, "[redacted address]");
+}
+
 function redactedDealContext(deal: Deal) {
   return {
     entityId: deal.entityId,
@@ -166,7 +173,7 @@ async function llmGenerate(
         },
         {
           role: "user",
-          content: `Kind: ${kind}\nRedacted deal context: ${JSON.stringify(redactedDealContext(deal))}\nDraft to improve:\n${fallback.body}`,
+          content: `Kind: ${kind}\nRedacted deal context: ${JSON.stringify(redactedDealContext(deal))}\nDraft to improve:\n${redactPii(fallback.body)}`,
         },
       ],
     }),

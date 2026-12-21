@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { ENTITY_LIST } from "@/lib/constants";
 import { cn } from "@/lib/format";
+import { useEffect, useState } from "react";
 import { useAppData } from "./AppDataProvider";
 import type { EntityFilter } from "@/lib/types";
 
@@ -33,6 +34,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { entity, setEntity, data } = useAppData();
   const sample = data?.store.usingSampleData;
+  const [canManage, setCanManage] = useState(false);
+  const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+
+  useEffect(() => {
+    void fetch("/api/access/me")
+      .then((response) => response.json())
+      .then((json) => {
+        setCanManage(Boolean(json.canViewManagementOps));
+        setIsSuperAdmin(Boolean(json.isSuperAdmin));
+      })
+      .catch(() => undefined);
+  }, []);
+
+  const nav = [
+    ...NAV.filter((item) => canManage || (item.href !== "/pms" && item.href !== "/field-map")),
+    ...(isSuperAdmin ? [{ href: "/access", label: "Access", icon: ClipboardCheck }] : []),
+  ];
 
   if (pathname.startsWith("/capture") || pathname.startsWith("/field-gps")) {
     return <>{children}</>;
@@ -56,7 +74,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </span>
           </Link>
           <nav className="hidden items-center gap-1 md:flex">
-            {NAV.map((item) => {
+            {nav.map((item) => {
               const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
               return (
                 <Link
@@ -109,7 +127,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--line)] bg-[rgba(255,253,248,0.96)] px-2 py-2 md:hidden">
         <div className="grid grid-cols-4 gap-1">
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const Icon = item.icon;
             const active = pathname === item.href || (item.href !== "/" && pathname.startsWith(item.href));
             return (

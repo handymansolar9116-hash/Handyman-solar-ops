@@ -7,6 +7,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { ENTITIES } from "@/lib/constants";
 import type { SiteGeofence, WorkerLocation } from "@/lib/gps";
 import type { EntityId } from "@/lib/types";
+import { ManagementGate } from "@/components/ManagementGate";
 
 const FieldMap = dynamic(() => import("@/components/FieldMap").then((mod) => mod.FieldMap), {
   ssr: false,
@@ -23,9 +24,11 @@ function myt(value: string) {
 
 export default function FieldMapPage() {
   return (
-    <Suspense fallback={<p className="text-sm text-[var(--muted)]">Loading live map…</p>}>
-      <FieldMapScreen />
-    </Suspense>
+    <ManagementGate>
+      <Suspense fallback={<p className="text-sm text-[var(--muted)]">Loading live map…</p>}>
+        <FieldMapScreen />
+      </Suspense>
+    </ManagementGate>
   );
 }
 

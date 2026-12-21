@@ -3,6 +3,10 @@ import { requireIdentity } from "../cursor/identity";
 
 export async function middleware(request: Request) {
   const pathname = new URL(request.url).pathname;
+  const declared = Number(request.headers.get("content-length") || 0);
+  if (pathname.startsWith("/api/") && declared > 64 * 1024) {
+    return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+  }
   if (pathname === "/api/leads/intake" || pathname === "/api/leads" || pathname === "/api/gps/ping") {
     return NextResponse.next();
   }

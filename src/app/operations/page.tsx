@@ -1,8 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useAppData } from "@/components/AppDataProvider";
+import { OperationsLinks } from "@/components/OperationsLinks";
 import { CREWS, ENTITIES, JOB_MILESTONES } from "@/lib/constants";
 import { formatDate, formatKwp, formatMyr } from "@/lib/format";
 import type { JobMilestoneKey } from "@/lib/types";
@@ -34,17 +34,7 @@ export default function OperationsPage() {
         <p className="text-sm text-[var(--muted)]">
           Installation jobs, Dr. Solar preventive maintenance, and training cohorts across Peninsular Malaysia.
         </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <Link href="/field-map" className="btn btn-primary">
-            Live field map
-          </Link>
-          <Link href="/field-gps" className="btn btn-ghost">
-            Worker GPS check-in
-          </Link>
-          <Link href="/pms" className="btn btn-ghost">
-            PMS workforce
-          </Link>
-        </div>
+        <OperationsLinks />
       </div>
 
       <section className="space-y-3">
