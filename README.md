@@ -65,7 +65,7 @@ Ad platforms and automation tools should `POST /api/leads/intake` with `Authoriz
 
 ## Handyman-PMS and field GPS
 
-`/pms` reads Handyman-PMS through `PMS_SUPABASE_URL` and `PMS_SUPABASE_SERVICE_ROLE_KEY`. Those values stay on the server. Until they are set, the page runs in PMS Preview Mode.
+`/pms` is limited to Super Admin and assigned management. It reads Handyman-PMS through `PMS_SUPABASE_URL` and `PMS_SUPABASE_SERVICE_ROLE_KEY`. Those values stay on the server. Until they are set, the page runs in PMS Preview Mode. Management can review director scores, waive missing weeks, void safety violations, and open signed evidence URLs. Every write is stored in `pms_management_audit_log`.
 
 Field crews check in at `/field-gps`. Background trackers can `POST /api/gps/ping` with `Authorization: Bearer <FIELD_GPS_WEBHOOK_TOKEN>`. OwnTracks should use the employee code as the tracker id. GPS pings are stored in relational tables, not in the CRM JSON document.
 

@@ -115,15 +115,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <span className="badge mr-2 bg-[var(--gold-2)] text-[#3d2d08]">SAMPLE DATA</span>
               Realistic Malaysian solar records are loaded so the group dashboard is usable immediately.
             </p>
-            <div className="flex flex-wrap gap-2">
-              <SeedButton action="reset" label="Reset sample data" />
-              <SeedButton action="clear" label="Clear and add real records" />
-            </div>
+            {canManage ? (
+              <div className="flex flex-wrap gap-2">
+                <SeedButton action="reset" label="Reset sample data" />
+                <SeedButton action="clear" label="Clear and add real records" />
+              </div>
+            ) : null}
           </div>
         </div>
       ) : null}
 
-      <main className="mx-auto max-w-7xl px-4 py-5">{children}</main>
+      <main className="mx-auto max-w-7xl px-4 py-5 pb-36 md:pb-5">{children}</main>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--line)] bg-[rgba(255,253,248,0.96)] px-2 py-2 md:hidden">
         <div className="grid grid-cols-4 gap-1">

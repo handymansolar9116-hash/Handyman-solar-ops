@@ -7,6 +7,7 @@ import type { PmsSnapshot } from "@/lib/pms-preview";
 import type { WorkerLocation } from "@/lib/gps";
 import type { EntityId } from "@/lib/types";
 import { ManagementGate } from "@/components/ManagementGate";
+import { PmsManagementTabs } from "@/components/PmsManagementTabs";
 
 type Overview = PmsSnapshot & {
   gps: { onSite: number; tracked: number; simulator: boolean };
@@ -86,13 +87,15 @@ function PmsScreen() {
         {data.partialSync
           ? "Some Handyman-PMS tables did not sync completely."
           : data.mode === "live"
-            ? "Connected read-only to Handyman-PMS."
+            ? "Connected to Handyman-PMS. Management actions write back to the live PMS tables."
             : "Showing realistic Malaysian solar crew scores until PMS Supabase secrets are added."}
         {data.errorMessage ? <span className="ml-2 text-[var(--bad)]">{data.errorMessage}</span> : null}
         {data.summary.suspendedStaff ? (
           <span className="ml-2">{data.summary.suspendedStaff} suspended staff excluded from active counts.</span>
         ) : null}
       </div>
+
+      <PmsManagementTabs />
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi label="Group PMS average" value={String(data.summary.averageScore)} />

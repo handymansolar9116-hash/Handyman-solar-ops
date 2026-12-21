@@ -1,5 +1,6 @@
 import { requireViewer } from "@/lib/viewer";
-import { jsonOk, readJson } from "@/lib/http";
+import { requireManagement } from "@/lib/rbac";
+import { jsonError, jsonOk, payloadError, readJson } from "@/lib/http";
 import { saveRoutingRules } from "@/lib/operations";
 import { readStore } from "@/lib/store";
 import type { RoutingRule } from "@/lib/types";
@@ -14,9 +15,13 @@ export async function GET(request: Request) {
 }
 
 export async function PUT(request: Request) {
-  const viewer = await requireViewer(request);
+  const viewer = await requireManagement(request);
   if (viewer instanceof Response) return viewer;
-  const body = await readJson<{ rules: RoutingRule[] }>(request);
-  const rules = await saveRoutingRules(body.rules);
-  return jsonOk({ rules });
+  try {
+    const body = await readJson<{ rules: RoutingRule[] }>(request);
+    const rules = await saveRoutingRules(body.rules);
+    return jsonOk({ rules });
+  } catch (error) {
+    return payloadError(error) ?? jsonError(error instanceof Error ? error.message : "Unable to save routing rules", 400);
+  }
 }

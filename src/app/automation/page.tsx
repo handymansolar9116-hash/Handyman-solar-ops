@@ -37,6 +37,7 @@ export default function AutomationPage() {
     }>
   >([]);
   const [copied, setCopied] = useState<string | null>(null);
+  const [canManage, setCanManage] = useState(false);
   const captureUrl =
     typeof window === "undefined" ? "/capture" : `${window.location.origin}/capture`;
   const intakeUrl =
@@ -54,6 +55,13 @@ export default function AutomationPage() {
       .then((json: { leads?: typeof recentLeads }) => setRecentLeads(json.leads ?? []))
       .catch(() => setRecentLeads([]));
   }, [data]);
+
+  useEffect(() => {
+    void fetch("/api/access/me")
+      .then((response) => response.json())
+      .then((json) => setCanManage(Boolean(json.canViewManagementOps)))
+      .catch(() => undefined);
+  }, []);
 
   if (!data) return <p className="text-sm text-[var(--muted)]">Loading automation…</p>;
 
@@ -190,21 +198,23 @@ Map source to Website, Facebook, TikTok, Gmail RFQ, Market Search, or Referral.`
       <section className="card p-5">
         <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <h2 className="text-lg font-semibold">Editable routing rules</h2>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={async () => {
-              await fetch("/api/routing-rules", {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ rules: currentRules }),
-              });
-              setRules(null);
-              await refresh();
-            }}
-          >
-            Save rules
-          </button>
+          {canManage ? (
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={async () => {
+                await fetch("/api/routing-rules", {
+                  method: "PUT",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ rules: currentRules }),
+                });
+                setRules(null);
+                await refresh();
+              }}
+            >
+              Save rules
+            </button>
+          ) : null}
         </div>
         <div className="mt-4 space-y-3">
           {currentRules

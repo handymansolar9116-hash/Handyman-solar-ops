@@ -30,12 +30,80 @@ assert(health.ok === true, "health check failed");
 assert(health.deals > 0, "expected seeded deals");
 
 const staffHeaders = { "x-smoke-role": "staff", "x-smoke-email": "staff@example.com" };
-for (const path of ["/api/gps/workers", "/api/gps/sites", "/api/pms/overview", "/api/access/roles"]) {
+for (const path of ["/api/gps/workers", "/api/gps/sites", "/api/pms/overview", "/api/pms/management", "/api/pms/evidence?path=reports/rpt-1/roof-progress.jpg", "/api/access/roles"]) {
   const denied = await fetch(`${base}${path}`, { headers: staffHeaders });
   assert(denied.status === 403, `${path} should forbid staff`);
 }
 const managementOverview = await fetch(`${base}/api/pms/overview`, { headers: { "x-smoke-role": "management" } });
 assert(managementOverview.ok, "management should read PMS overview");
+
+const staffAction = await fetch(`${base}/api/pms/actions/director-review`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", ...staffHeaders },
+  body: JSON.stringify({ id: "mp-pms-hg-01", directorScore: 91, managementRemarks: "no" }),
+});
+assert(staffAction.status === 403, "staff must not run PMS management actions");
+const staffWaive = await fetch(`${base}/api/pms/actions/waive-week`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", ...staffHeaders },
+  body: JSON.stringify({ id: "ws-1", waiverReason: "no" }),
+});
+assert(staffWaive.status === 403, "staff must not waive PMS weeks");
+const staffVoid = await fetch(`${base}/api/pms/actions/void-safety`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", ...staffHeaders },
+  body: JSON.stringify({ id: "sv-1", voidReason: "no" }),
+});
+assert(staffVoid.status === 403, "staff must not void PMS safety records");
+const missingWaive = await fetch(`${base}/api/pms/actions/waive-week`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ id: "ws-1" }),
+});
+assert(missingWaive.status === 400, "waive week should require a reason");
+const missingVoid = await fetch(`${base}/api/pms/actions/void-safety`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ id: "sv-1" }),
+});
+assert(missingVoid.status === 400, "void safety should require a reason");
+const managementView = await fetch(`${base}/api/pms/management`, { headers: { "x-smoke-role": "management" } });
+assert(managementView.ok, "management should read the PMS management view");
+const evidence = await req("/api/pms/evidence?path=reports/rpt-1/roof-progress.jpg");
+assert(evidence.mode === "preview" || evidence.url, "evidence endpoint should return a preview or signed URL");
+const badEvidence = await fetch(`${base}/api/pms/evidence?path=../secret`);
+assert(badEvidence.status === 400, "evidence path must reject traversal");
+const waive = await req("/api/pms/actions/waive-week", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ id: "ws-1", waiverReason: "Smoke waiver" }),
+});
+assert(waive.weekly.find((row) => row.id === "ws-1")?.is_waived === true, "management waive should persist in preview");
+const review = await req("/api/pms/actions/director-review", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ id: "mp-pms-hg-01", directorScore: 92, managementRemarks: "Smoke review", status: "approved" }),
+});
+assert(review.performance.find((row) => row.id === "mp-pms-hg-01")?.director_pending === false, "director review should clear pending");
+const voided = await req("/api/pms/actions/void-safety", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ id: "sv-1", voidReason: "Smoke void" }),
+});
+assert(voided.safety.find((row) => row.id === "sv-1")?.status === "voided", "void safety should persist in preview");
+
+const staffSeed = await fetch(`${base}/api/seed`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json", ...staffHeaders },
+  body: JSON.stringify({ action: "reset" }),
+});
+assert(staffSeed.status === 403, "staff must not reset sample data");
+const staffRules = await fetch(`${base}/api/routing-rules`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json", ...staffHeaders },
+  body: JSON.stringify({ rules: [] }),
+});
+assert(staffRules.status === 403, "staff must not edit routing rules");
 
 const pms = await req("/api/pms/overview");
 assert(pms.summary.fieldCrew > 0, "PMS overview should include field crew");
