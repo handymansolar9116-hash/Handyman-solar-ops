@@ -21,6 +21,7 @@ export default function VirtualOfficePage() {
   const [view, setView] = useState<"3d" | "2d">("3d");
   const [preset, setPreset] = useState<CameraPreset>("overview");
   const [presetTick, setPresetTick] = useState(0);
+  const [walking, setWalking] = useState(true);
   const [workforce, setWorkforce] = useState<{ averageScore: number; fieldCrew: number; onSite: number; mode: string } | null>(null);
 
   useEffect(() => {
@@ -109,19 +110,27 @@ export default function VirtualOfficePage() {
                 {label}
               </button>
             ))}
+            <button
+              type="button"
+              className={`btn whitespace-nowrap ${walking ? "btn-gold" : "btn-ghost"}`}
+              onClick={() => setWalking((value) => !value)}
+            >
+              {walking ? "Walking" : "At Desks"}
+            </button>
           </div>
           <ThreeOffice
             desks={desks}
             selectedId={selected}
             preset={preset}
             presetTick={presetTick}
+            walking={walking}
             groupWonMyr={data.kpis.closedWonYtdMyr}
             groupTargetMyr={data.kpis.combinedTargetMyr}
             onSelect={setSelected}
             onUnavailable={() => setView("2d")}
           />
           <p className="text-xs text-[var(--muted)]">
-            Drag to orbit, pinch or scroll to zoom. Tap a desk or label to open its live queue.
+            Drag to orbit, pinch or scroll to zoom. Tap a walking teammate, desk, or label to open its live queue.
           </p>
         </div>
       ) : (
