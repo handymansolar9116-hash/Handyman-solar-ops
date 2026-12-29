@@ -71,7 +71,7 @@ export default function VirtualOfficePage() {
           Handyman Group Sdn Bhd
         </p>
         <h1 className="mt-1 text-2xl font-semibold md:text-3xl">Virtual Office</h1>
-        <p className="mt-1 hidden text-sm text-[var(--muted)] md:block">
+        <p className="mt-1 hidden text-sm text-[var(--muted)] lg:block">
           Live C-level and sales floor, wired to the solar-ops CRM. Tap a desk to open its queue.
         </p>
       </div>
