@@ -7,7 +7,12 @@ export async function middleware(request: Request) {
   if (pathname.startsWith("/api/") && declared > 64 * 1024) {
     return NextResponse.json({ error: "Payload too large" }, { status: 413 });
   }
-  if (pathname === "/api/leads/intake" || pathname === "/api/leads" || pathname === "/api/gps/ping") {
+  if (
+    pathname === "/api/leads/intake" ||
+    pathname === "/api/leads" ||
+    pathname === "/api/gps/ping" ||
+    pathname === "/api/whatsapp/webhook"
+  ) {
     return NextResponse.next();
   }
   if (pathname.startsWith("/api/")) {

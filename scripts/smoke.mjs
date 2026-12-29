@@ -407,6 +407,105 @@ assert(
 );
 
 await req(`/api/deals/${created.deal.id}`, { method: "DELETE" });
+
+const unsignedWa = await fetch(`${base}/api/whatsapp/webhook`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ object: "whatsapp_business_account", entry: [] }),
+});
+assert(unsignedWa.status === 401, "WhatsApp webhook must reject a missing or invalid signature");
+
+const phaseDeal = await req("/api/deals", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    title: "Phase One solar",
+    customerName: "Phase One Customer",
+    contactName: "Phase One",
+    intent: "sales",
+    phone: "+60128880001",
+    email: "phase1@example.com",
+    entityId: "maggen",
+    segment: "Residential",
+    state: "Selangor",
+    city: "Shah Alam",
+    systemKwp: 8,
+    valueMyr: 30400,
+    owner: "Smoke",
+    source: "WhatsApp Direct",
+  }),
+});
+const inboundPartial = await req("/api/whatsapp/sandbox/inbound", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    phone: "+60128880001",
+    name: "Phase One",
+    text: "TNB bill Domestic 650 kWh RM 420 Selangor",
+    type: "image",
+    filename: "tnb-bill.jpg",
+  }),
+});
+assert(inboundPartial.conversation, "sandbox inbound should create a conversation");
+const afterPartial = await req(`/api/deals/${phaseDeal.deal.id}`);
+assert(afterPartial.deal.docsChecklist?.tnbBill === true, "TNB bill should tick the checklist");
+assert(afterPartial.deal.docsReadyForQuote !== true, "incomplete docs must not hand over as ready to quote");
+
+for (const doc of [
+  { text: "IC MyKad", filename: "ic.jpg" },
+  { text: "roof photo bumbung", filename: "roof.jpg" },
+  { text: "ownership geran", filename: "geran.jpg" },
+]) {
+  await req("/api/whatsapp/sandbox/inbound", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ phone: "+60128880001", name: "Phase One", type: "image", ...doc }),
+  });
+}
+const afterDocs = await req(`/api/deals/${phaseDeal.deal.id}`);
+assert(afterDocs.deal.docsReadyForQuote === true, "complete docs should mark the lead ready to quote");
+
+const status = await req("/api/whatsapp/status");
+assert(status.whatsapp === "sandbox", "WhatsApp should stay in sandbox without secrets");
+assert(status.externalCalls === 0, "sandbox must never call external APIs");
+
+const discounted = await req(`/api/deals/${phaseDeal.deal.id}`, {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ discountPct: 20 }),
+});
+assert(discounted.deal.marginApprovalRequired === true, "discount beyond the floor should flag margin approval");
+const blockedLoa = await fetch(`${base}/api/deals/${phaseDeal.deal.id}`, {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ loaStatus: "Issued" }),
+});
+assert(blockedLoa.status === 409, "LOA must stay blocked until margin approval");
+
+const staffLedger = await fetch(`${base}/api/finance/ledger`, { headers: staffHeaders });
+assert(staffLedger.status === 403, "staff must not read the finance ledger");
+const draft = await req("/api/broadcasts", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ name: "Smoke campaign", templateName: "followup_day_1", filters: { entity: "maggen", tier: "Warm" } }),
+});
+assert(draft.broadcasts[0].status === "draft", "broadcasts must start as drafts");
+const staffApprove = await fetch(`${base}/api/broadcasts`, {
+  method: "PUT",
+  headers: { "Content-Type": "application/json", ...staffHeaders },
+  body: JSON.stringify({ id: draft.broadcasts[0].id }),
+});
+assert(staffApprove.status === 403, "staff must not approve broadcasts");
+
+await req(`/api/deals/${phaseDeal.deal.id}`, {
+  method: "PATCH",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({ depositStatus: "Paid", depositPaidAt: new Date().toISOString() }),
+});
+const capi = await req("/api/capi/events");
+assert(capi.mode === "queued", "CAPI should stay queued without secrets");
+assert(capi.events.some((event) => event.status === "queued" && !event.sent_at), "conversion events must stay queued and unsent");
+
 await req("/api/seed", {
   method: "POST",
   headers: { "Content-Type": "application/json" },

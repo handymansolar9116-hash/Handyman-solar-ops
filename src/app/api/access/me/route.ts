@@ -11,5 +11,6 @@ export async function GET(request: Request) {
     role: access.role,
     canViewManagementOps: access.canViewManagementOps,
     isSuperAdmin: access.isSuperAdmin,
+    salesRepId: access.salesRepId,
   });
 }

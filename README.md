@@ -69,6 +69,10 @@ Ad platforms and automation tools should `POST /api/leads/intake` with `Authoriz
 
 Field crews check in at `/field-gps`. Background trackers can `POST /api/gps/ping` with `Authorization: Bearer <FIELD_GPS_WEBHOOK_TOKEN>`. OwnTracks should use the employee code as the tracker id. GPS pings are stored in relational tables, not in the CRM JSON document.
 
+## Phase 1 sales-to-delivery sandbox
+
+`/whatsapp` is the WhatsApp AI intake inbox for management and assigned sales reps. Until `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and `WHATSAPP_VERIFY_TOKEN` are set, the inbox stays in Sandbox / Preview mode and never sends to Meta. Document review, follow-up drafts, discount guardrails, collections, conversion events, and the Handyman-PMS project outbox also stay local. PMS remains read-only.
+
 ## Optional LLM assistant
 
 The assistant works with no API key. To upgrade generation, set:

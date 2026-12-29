@@ -9,6 +9,7 @@ export type ViewerAccess = {
   role: AccessRole;
   canViewManagementOps: boolean;
   isSuperAdmin: boolean;
+  salesRepId: string | null;
 };
 
 const FORBIDDEN = "Forbidden — Super Admin or assigned management access required";
@@ -61,13 +62,24 @@ export async function getViewerAccess(request: Request): Promise<ViewerAccess | 
       role = smokeRole;
     }
   }
+  const binding = email
+    ? await sql<{ sales_rep_id: string | null }>("select sales_rep_id from access_roles where email = $1", [email])
+    : [];
   return {
     identity,
     email,
     role,
     canViewManagementOps: role === "super_admin" || role === "management",
     isSuperAdmin: role === "super_admin",
+    salesRepId: binding[0]?.sales_rep_id ?? null,
   };
+}
+
+export async function requireWhatsAppAccess(request: Request): Promise<ViewerAccess | Response> {
+  const access = await getViewerAccess(request);
+  if (access instanceof Response) return access;
+  if (access.canViewManagementOps || access.salesRepId) return access;
+  return Response.json({ error: "Forbidden — WhatsApp inbox is limited to management and assigned sales reps" }, { status: 403 });
 }
 
 export async function requireManagement(request: Request): Promise<ViewerAccess | Response> {

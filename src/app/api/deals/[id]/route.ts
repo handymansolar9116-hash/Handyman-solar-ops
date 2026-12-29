@@ -30,7 +30,8 @@ export async function PATCH(
     return jsonOk({ deal });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unable to update deal";
-    return jsonError(message, message === "Deal not found" ? 404 : 500);
+    const status = message === "Deal not found" ? 404 : message.includes("Margin approval required") ? 409 : 500;
+    return jsonError(message, status);
   }
 }
 

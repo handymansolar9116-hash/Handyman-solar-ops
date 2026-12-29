@@ -1,3 +1,7 @@
+import { queueConversionEvent } from "./capi";
+import { maybeDeliveryHandoff } from "./delivery";
+import { estimateQuote } from "./ezsolar-pricing";
+import { assertLoaAllowed, evaluateDiscount } from "./finance";
 import { CLOSED_WON_STAGES, SEGMENT_INTENT } from "./constants";
 import { canonicalSalesRep, canonicalStage, docsComplete, normalizeDeal, referralCodeFor, standardizeSource } from "./lifecycle";
 import { assignSalesRep } from "./office";
@@ -213,6 +217,12 @@ export async function updateDeal(
   id: string,
   patch: Partial<Deal>,
 ): Promise<Deal> {
+  const currentStore = await readStore();
+  const current = currentStore.deals.find((item) => item.id === id);
+  if (!current) throw new Error("Deal not found");
+  if (patch.loaStatus) {
+    await assertLoaAllowed({ ...current, discountPct: patch.discountPct ?? current.discountPct }, patch.loaStatus);
+  }
   let updated!: Deal;
   await updateStore((store) => {
     const deal = findDeal(store, id);
@@ -220,6 +230,7 @@ export async function updateDeal(
     const originalSource = deal.originalSource ?? deal.source;
     const safePatch = { ...patch };
     delete safePatch.originalSource;
+    delete safePatch.marginApprovalRequired;
     Object.assign(deal, safePatch, {
       id: deal.id,
       originalSource,
@@ -229,6 +240,15 @@ export async function updateDeal(
       updatedAt: nowIso(),
     });
     Object.assign(deal, normalizeDeal(deal));
+    const quote = estimateQuote({
+      segment: deal.segment,
+      systemKwp: deal.systemKwp,
+      accountType: deal.tnbAccountType,
+      discountPct: deal.discountPct,
+    });
+    deal.listPriceMyr = quote.listPriceMyr;
+    deal.quoteEstimateMyr = quote.estimateMyr;
+    deal.engineeringLoadStudyRequired = quote.engineeringLoadStudyRequired;
     if (docsComplete(deal) && (deal.stage === "Docs & Deposit" || deal.engineeringStatus === "Not Started")) {
       deal.engineeringStatus = deal.engineeringStatus === "Not Started" ? "In Review" : deal.engineeringStatus;
       if (deal.stage === "Docs & Deposit") deal.stage = "Engineering Review";
@@ -265,6 +285,21 @@ export async function updateDeal(
     }
     updated = deal;
   });
+  const discount = await evaluateDiscount(updated, updated.discountPct);
+  if (discount.marginApprovalRequired !== Boolean(updated.marginApprovalRequired)) {
+    await updateStore((store) => {
+      const deal = store.deals.find((item) => item.id === updated.id);
+      if (deal) deal.marginApprovalRequired = discount.marginApprovalRequired;
+    });
+    updated.marginApprovalRequired = discount.marginApprovalRequired;
+  }
+  if (patch.docsChecklist?.tnbBill || updated.docsChecklist?.tnbBill) {
+    await queueConversionEvent(updated, "qualified_lead", updated.monthlyBillMyr ?? updated.valueMyr ?? 0);
+  }
+  if (patch.depositStatus === "Paid" || updated.depositStatus === "Paid") {
+    await queueConversionEvent(updated, "purchase", updated.depositAmountMyr ?? Math.round((updated.valueMyr || 0) * 0.1));
+  }
+  await maybeDeliveryHandoff(updated);
   return updated;
 }
 

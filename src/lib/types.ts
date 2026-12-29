@@ -208,6 +208,15 @@ export type Deal = {
   countsTowardRevenue: boolean;
   fromIntake?: boolean;
   monthlyBillMyr?: number | null;
+  monthlyKwh?: number | null;
+  tnbAccountType?: "Domestic" | "LV non-domestic" | "MV" | "HV" | null;
+  schemeInterest?: string | null;
+  discountPct?: number | null;
+  listPriceMyr?: number | null;
+  quoteEstimateMyr?: number | null;
+  engineeringLoadStudyRequired?: boolean;
+  docsReadyForQuote?: boolean;
+  marginApprovalRequired?: boolean;
   createdAt: string;
   updatedAt: string;
   wonAt: string | null;

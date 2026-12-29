@@ -1,3 +1,4 @@
+import { estimateQuote } from "./ezsolar-pricing";
 import { LEAD_SOURCES, type Deal, type DealStage, type LeadSource, type LeadTier, type SalesRepId } from "./types";
 import { LEGACY_STAGES, SALES_REP_ALIASES } from "./constants";
 
@@ -73,9 +74,13 @@ export function referralCodeFor(dealId: string): string {
   return `HM-REF-${dealId.replace(/[^a-zA-Z0-9]/g, "").slice(-6).toUpperCase()}`;
 }
 
-export function docsComplete(deal: Deal): boolean {
+export function qualificationDocsComplete(deal: Deal): boolean {
   const docs = deal.docsChecklist;
-  return Boolean(docs?.icOrSsm && docs.tnbBill && docs.roofPhotos && docs.ownershipProof && deal.depositStatus === "Paid");
+  return Boolean(docs?.icOrSsm && docs.tnbBill && docs.roofPhotos && docs.ownershipProof);
+}
+
+export function docsComplete(deal: Deal): boolean {
+  return qualificationDocsComplete(deal) && deal.depositStatus === "Paid";
 }
 
 export function isT7Due(deal: Deal, now = new Date()): boolean {
@@ -92,6 +97,12 @@ export function normalizeDeal(deal: Deal): Deal {
   const salesRepId = canonicalSalesRep(deal.salesRepId ?? undefined) ?? deal.salesRepId ?? null;
   const scored = deal.leadScore == null ? scoreLead(deal) : { leadScore: deal.leadScore, leadTier: deal.leadTier ?? scoreLead(deal).leadTier };
   const wonLike = ["Install Slot", "Material Prep", "T-7 Progress Payment", "Installation", "Completion & Balance", "Handover & O&M", "Review & Referral"].includes(stage);
+  const quote = estimateQuote({
+    segment: deal.segment,
+    systemKwp: deal.systemKwp,
+    accountType: deal.tnbAccountType,
+    discountPct: deal.discountPct,
+  });
   return {
     ...deal,
     stage,
@@ -117,5 +128,9 @@ export function normalizeDeal(deal: Deal): Deal {
     isPhysicalSalesAgent: Boolean(deal.isPhysicalSalesAgent),
     leadScore: scored.leadScore,
     leadTier: scored.leadTier,
+    listPriceMyr: deal.listPriceMyr ?? quote.listPriceMyr,
+    quoteEstimateMyr: deal.quoteEstimateMyr ?? quote.estimateMyr,
+    engineeringLoadStudyRequired: deal.engineeringLoadStudyRequired ?? quote.engineeringLoadStudyRequired,
+    docsReadyForQuote: deal.docsReadyForQuote ?? qualificationDocsComplete(deal),
   };
 }

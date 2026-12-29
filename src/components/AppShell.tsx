@@ -12,6 +12,8 @@ import {
   MapPinned,
   SunMedium,
   Workflow,
+  MessageCircle,
+  Landmark,
 } from "lucide-react";
 import { ENTITY_LIST } from "@/lib/constants";
 import { cn } from "@/lib/format";
@@ -23,6 +25,7 @@ const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/crm", label: "Pipeline", icon: Building2 },
   { href: "/analytics", label: "Ads", icon: ChartColumn },
+  { href: "/whatsapp", label: "WhatsApp", icon: MessageCircle },
   { href: "/virtual-office", label: "Office", icon: Building },
   { href: "/automation", label: "Automation", icon: Workflow },
   { href: "/operations", label: "Operations", icon: Activity },
@@ -36,6 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const sample = data?.store.usingSampleData;
   const [canManage, setCanManage] = useState(false);
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
+  const [salesRepId, setSalesRepId] = useState<string | null>(null);
 
   useEffect(() => {
     void fetch("/api/access/me")
@@ -43,12 +47,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       .then((json) => {
         setCanManage(Boolean(json.canViewManagementOps));
         setIsSuperAdmin(Boolean(json.isSuperAdmin));
+        setSalesRepId(json.salesRepId ?? null);
       })
       .catch(() => undefined);
   }, []);
 
   const nav = [
-    ...NAV.filter((item) => canManage || (item.href !== "/pms" && item.href !== "/field-map")),
+    ...NAV.filter((item) => {
+      if (item.href === "/pms" || item.href === "/field-map") return canManage;
+      if (item.href === "/whatsapp") return canManage || Boolean(salesRepId);
+      return true;
+    }),
+    ...(canManage ? [{ href: "/finance", label: "Finance", icon: Landmark }] : []),
     ...(isSuperAdmin ? [{ href: "/access", label: "Access", icon: ClipboardCheck }] : []),
   ];
 

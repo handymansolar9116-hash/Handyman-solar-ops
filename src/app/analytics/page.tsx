@@ -24,6 +24,9 @@ type Analytics = {
   roas: number;
   referralLeads: number;
   agentLeads: number;
+  cashCollectedMyr?: number;
+  ghostedOpportunityMyr?: number;
+  ghostedCount?: number;
   agents: Array<{ id: string; name: string; tier: string; commissionRate: number; commissionTotalMyr: number }>;
   spendRows: Array<{ id: string; date: string; channel: string; amountMyr: number; entityId: string }>;
 };
@@ -90,6 +93,8 @@ export default function AnalyticsPage() {
         <Kpi label="Collected 50%" value={formatMyr(data.collected50Myr)} />
         <Kpi label="Collected 40%" value={formatMyr(data.collected40Myr)} />
         <Kpi label="Referral / agent leads" value={`${data.referralLeads} / ${data.agentLeads}`} />
+        <Kpi label="Cash collected" value={formatMyr(data.cashCollectedMyr ?? data.revenueCollectedMyr)} />
+        <Kpi label="Ghosted / lost opportunity" value={`${formatMyr(data.ghostedOpportunityMyr ?? 0)} · ${data.ghostedCount ?? 0}`} />
       </section>
 
       <section className="card p-5">
