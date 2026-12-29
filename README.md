@@ -71,7 +71,7 @@ Field crews check in at `/field-gps`. Background trackers can `POST /api/gps/pin
 
 ## Phase 1 sales-to-delivery sandbox
 
-`/whatsapp` is the WhatsApp AI intake inbox for management and assigned sales reps. Until `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and `WHATSAPP_VERIFY_TOKEN` are set, the inbox stays in Sandbox / Preview mode and never sends to Meta. Document review, follow-up drafts, discount guardrails, collections, conversion events, and the Handyman-PMS project outbox also stay local. PMS remains read-only.
+`/whatsapp` is the WhatsApp AI intake inbox for management and assigned sales reps. The pilot default is MagGen residential. The AI may quote only the public EZSolar selling price and never offers a discount, promo, group-buy, or price match. A customer discount request is flagged for human approval and routed to the assigned sales rep plus management. Until `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_APP_SECRET`, and `WHATSAPP_VERIFY_TOKEN` are set, the inbox stays in Sandbox / Preview mode and never sends to Meta. Document review, follow-up drafts, discount guardrails, collections, conversion events, and the Handyman-PMS project outbox also stay local. PMS remains read-only.
 
 ## Optional LLM assistant
 

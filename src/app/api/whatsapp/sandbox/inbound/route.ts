@@ -18,6 +18,8 @@ export async function POST(request: Request) {
       text?: string;
       type?: "text" | "image" | "document";
       filename?: string;
+      entityId?: "maggen" | "handyman" | "genesis" | "drsolar";
+      segment?: "Residential" | "Commercial" | "Solar Farm" | "EPCC" | "O&M" | "Training Academy";
     }>(request);
     if (!body.phone) return jsonError("phone is required");
     const result = await receiveInbound({
@@ -27,6 +29,8 @@ export async function POST(request: Request) {
       type: body.type ?? "text",
       filename: body.filename,
       mediaPath: body.filename ? `sandbox/${body.filename}` : null,
+      entityId: body.entityId ?? "maggen",
+      segment: body.segment ?? "Residential",
     });
     return jsonOk(result);
   } catch (error) {

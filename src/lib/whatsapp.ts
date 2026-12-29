@@ -6,6 +6,7 @@ import { createId, nowIso } from "./ids";
 import { recordExternalCall, whatsappLiveConfigured } from "./phase1-runtime";
 import { createDeal } from "./operations";
 import { readStore, updateStore } from "./store";
+import { ENTITIES } from "./constants";
 import type { Deal, EntityId } from "./types";
 
 const STOP_WORDS = ["stop", "unsubscribe", "berhenti", "batal"];
@@ -22,7 +23,17 @@ export type ConversationRow = {
   opted_in: boolean;
   opted_out: boolean;
   customer_name: string | null;
+  discount_request?: boolean;
+  flag_reason?: string | null;
+  routed_to_sales_rep?: boolean;
+  routed_to_management?: boolean;
 };
+
+const DISCOUNT_FLAG = "Discount request — human approval required";
+
+export function isDiscountRequest(text: string) {
+  return /\b(discount|diskaun|promo|promotion|group[- ]?buy|price match|better price|cheaper|kurang harga|tawar|negotiat)/i.test(text);
+}
 
 function normalizePhone(phone: string) {
   return phone.replace(/[^\d+]/g, "");
@@ -147,6 +158,38 @@ export async function sendConversationMessage(input: {
   return { mode: whatsappLiveConfigured() ? "live" : "sandbox", body };
 }
 
+async function flagDiscountRequest(conversation: ConversationRow, deal: Deal | null) {
+  const salesRepId = conversation.sales_rep_id || deal?.salesRepId || "rep-1-residential";
+  await sql(
+    `update wa_conversations
+     set discount_request = true,
+         flag_reason = $2,
+         status = 'discount_review',
+         sales_rep_id = $3,
+         routed_to_sales_rep = true,
+         routed_to_management = true,
+         updated_at = now()
+     where id = $1`,
+    [conversation.id, DISCOUNT_FLAG, salesRepId],
+  );
+  if (deal) {
+    await updateStore((store) => {
+      const current = store.deals.find((item) => item.id === deal.id);
+      if (!current) return;
+      current.salesRepId = (current.salesRepId ?? salesRepId) as Deal["salesRepId"];
+      current.notes = `${current.notes ? `${current.notes}\n` : ""}${DISCOUNT_FLAG}. Routed to ${salesRepId} and management.`;
+      store.activities.unshift({
+        id: createId("act"),
+        dealId: current.id,
+        type: "follow_up",
+        message: `${DISCOUNT_FLAG}. Routed to assigned sales rep and management.`,
+        createdAt: nowIso(),
+        actor: "WhatsApp AI",
+      });
+    });
+  }
+}
+
 async function aiReply(conversation: ConversationRow, inbound: string, deal: Deal | null) {
   if (STOP_WORDS.includes(inbound.trim().toLowerCase())) {
     await sql("update wa_conversations set opted_out = true, opted_in = false, status = 'opted_out', updated_at = now() where id = $1", [
@@ -155,8 +198,19 @@ async function aiReply(conversation: ConversationRow, inbound: string, deal: Dea
     await addMessage(conversation.id, "outbound", "text", "You have been opted out. We will not send further WhatsApp messages.");
     return;
   }
+  if (isDiscountRequest(inbound)) {
+    await flagDiscountRequest(conversation, deal);
+    await addMessage(
+      conversation.id,
+      "outbound",
+      "text",
+      "Thank you. A consultant will follow up on pricing. I can only share the public EZSolar selling price, and any discount needs human approval.",
+    );
+    return;
+  }
   const missing = deal ? await missingDocs(deal.id) : ["latest TNB bill", "IC or SSM", "roof photos", "ownership proof"];
-  let body = `Salam${conversation.customer_name ? ` ${conversation.customer_name.split(" ")[0]}` : ""}, thank you for contacting Handyman Group solar.`;
+  const brand = ENTITIES[deal?.entityId ?? conversation.entity_id]?.name ?? "Handyman Group";
+  let body = `Salam${conversation.customer_name ? ` ${conversation.customer_name.split(" ")[0]}` : ""}, thank you for contacting ${brand}.`;
   if (missing.length) {
     body += ` Please send: ${missing.join(", ")}.`;
   } else if (deal) {
@@ -164,11 +218,11 @@ async function aiReply(conversation: ConversationRow, inbound: string, deal: Dea
       segment: deal.segment,
       systemKwp: deal.systemKwp,
       accountType: deal.tnbAccountType,
-      discountPct: deal.discountPct,
+      discountPct: 0,
     });
     body += quote.engineeringLoadStudyRequired
       ? " Engineering load study required before a payback figure."
-      : ` Public EZSolar estimate is RM ${quote.estimateMyr?.toLocaleString("en-MY")}. ${ESTIMATE_DISCLAIMER}`;
+      : ` Public EZSolar selling price is RM ${quote.listPriceMyr.toLocaleString("en-MY")}. ${ESTIMATE_DISCLAIMER}`;
     body += " Docs complete — ready to quote.";
   }
   await addMessage(conversation.id, "outbound", "text", body);
@@ -181,6 +235,8 @@ export async function receiveInbound(input: {
   type?: "text" | "image" | "document";
   mediaPath?: string | null;
   filename?: string;
+  entityId?: EntityId;
+  segment?: Deal["segment"];
 }) {
   await seedWhatsApp();
   const store = await readStore();
@@ -196,8 +252,9 @@ export async function receiveInbound(input: {
       contactName: input.name || "WhatsApp lead",
       phone,
       email: "",
-      autoRoute: true,
-      segment: "Residential",
+      autoRoute: false,
+      entityId: input.entityId ?? "maggen",
+      segment: input.segment ?? "Residential",
       intent: "sales",
       state: "Selangor",
       city: "Shah Alam",
@@ -270,11 +327,12 @@ export async function handleWhatsAppWebhook(payload: Record<string, unknown>) {
   }
 }
 
-export async function listConversations(filter?: { salesRepId?: string | null; management?: boolean }) {
+export async function listConversations(filter?: { salesRepId?: string | null; management?: boolean; entityId?: EntityId | "all" }) {
   await seedWhatsApp();
   const rows = await sql<ConversationRow>("select * from wa_conversations order by updated_at desc");
-  if (filter?.management) return rows;
-  return rows.filter((row) => row.sales_rep_id && row.sales_rep_id === filter?.salesRepId);
+  const scoped = filter?.management ? rows : rows.filter((row) => row.sales_rep_id && row.sales_rep_id === filter?.salesRepId);
+  if (!filter?.entityId || filter.entityId === "all") return scoped;
+  return scoped.filter((row) => row.entity_id === filter.entityId);
 }
 
 export async function getConversation(id: string) {

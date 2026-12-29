@@ -15,7 +15,8 @@ export default function WhatsAppPage() {
   const [selected, setSelected] = useState<string | null>(null);
   const [thread, setThread] = useState<{ conversation: Record<string, unknown> | null; messages: Array<Record<string, unknown>> } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [sim, setSim] = useState({ phone: "+60123456789", name: "Sandbox Customer", text: "Hi, I want a solar quote", type: "text", filename: "" });
+  const [entity, setEntity] = useState("maggen");
+  const [sim, setSim] = useState({ phone: "+60123456789", name: "Sandbox Customer", text: "Hi, I want a solar quote", type: "text", filename: "", entityId: "maggen", segment: "Residential" });
   const [reply, setReply] = useState("");
   const [broadcast, setBroadcast] = useState({ name: "ATAP nurture", templateName: "followup_day_1", entity: "maggen", tier: "Warm", scheme: "Solar ATAP" });
   const [broadcasts, setBroadcasts] = useState<Array<Record<string, unknown>>>([]);
@@ -26,7 +27,7 @@ export default function WhatsAppPage() {
     const me = await fetch("/api/access/me").then((response) => response.json());
     setCanManage(Boolean(me.canViewManagementOps));
     setIsSuperAdmin(Boolean(me.isSuperAdmin));
-    const response = await fetch("/api/whatsapp/inbox");
+    const response = await fetch(`/api/whatsapp/inbox?entity=${entity}`);
     const json = await response.json();
     if (!response.ok) {
       setError(json.error ?? "Unable to open WhatsApp inbox");
@@ -47,7 +48,8 @@ export default function WhatsAppPage() {
 
   useEffect(() => {
     void load();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entity]);
 
   if (error) return <p className="text-sm text-[var(--bad)]">{error}</p>;
   if (!inbox) return <p className="text-sm text-[var(--muted)]">Loading WhatsApp inbox…</p>;
@@ -59,13 +61,29 @@ export default function WhatsAppPage() {
         <p className="text-sm text-[var(--muted)]">
           {inbox.mode === "sandbox"
             ? "Sandbox / Preview mode — test messages stay inside solar-ops and nothing is sent to Meta."
-            : "Live WhatsApp Business Cloud API is configured."}
+            : "Live WhatsApp Business Cloud API is configured."}{" "}
+          AI quotes only the public EZSolar selling price. Discount requests are flagged for human approval.
         </p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {[
+          ["maggen", "MagGen"],
+          ["handyman", "Handyman"],
+          ["genesis", "Genesis"],
+          ["drsolar", "Dr. Solar"],
+          ["all", "All entities"],
+        ].map(([id, label]) => (
+          <button key={id} type="button" className={`btn ${entity === id ? "btn-primary" : "btn-ghost"}`} onClick={() => setEntity(id)}>
+            {label}
+          </button>
+        ))}
       </div>
 
       {canManage ? (
         <section className="card space-y-3 p-4">
           <h2 className="font-semibold">Sandbox simulator</h2>
+          <p className="text-sm text-[var(--muted)]">Pilot default is MagGen residential.</p>
           <div className="grid gap-2 md:grid-cols-2">
             <input className="field" value={sim.phone} onChange={(event) => setSim({ ...sim, phone: event.target.value })} placeholder="Phone" />
             <input className="field" value={sim.name} onChange={(event) => setSim({ ...sim, name: event.target.value })} placeholder="Name" />
@@ -76,6 +94,16 @@ export default function WhatsAppPage() {
               <option value="document">Document</option>
             </select>
             <input className="field" value={sim.filename} onChange={(event) => setSim({ ...sim, filename: event.target.value })} placeholder="Filename, e.g. tnb-bill.jpg" />
+            <select className="field" value={sim.entityId} onChange={(event) => setSim({ ...sim, entityId: event.target.value })}>
+              <option value="maggen">MagGen</option>
+              <option value="handyman">Handyman</option>
+              <option value="genesis">Genesis</option>
+              <option value="drsolar">Dr. Solar</option>
+            </select>
+            <select className="field" value={sim.segment} onChange={(event) => setSim({ ...sim, segment: event.target.value })}>
+              <option>Residential</option>
+              <option>Commercial</option>
+            </select>
           </div>
           <button
             type="button"
@@ -109,6 +137,7 @@ export default function WhatsAppPage() {
             >
               <p className="font-semibold">{String(row.customer_name ?? row.phone)}</p>
               <p className="text-[var(--muted)]">{String(row.phone)} · {row.opted_out ? "opted out" : String(row.status)}</p>
+              {row.discount_request ? <p className="text-[var(--bad)]">{String(row.flag_reason ?? "Discount request — human approval required")}</p> : null}
             </button>
           ))}
         </section>

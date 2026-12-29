@@ -464,6 +464,39 @@ for (const doc of [
 }
 const afterDocs = await req(`/api/deals/${phaseDeal.deal.id}`);
 assert(afterDocs.deal.docsReadyForQuote === true, "complete docs should mark the lead ready to quote");
+assert(afterDocs.deal.entityId === "maggen", "Phase 1 WhatsApp pilot deal should stay on MagGen");
+const quoted = await req("/api/whatsapp/sandbox/inbound", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    phone: "+60128880001",
+    name: "Phase One",
+    text: "Please send the quote",
+    entityId: "maggen",
+    segment: "Residential",
+  }),
+});
+const quoteReply = [...quoted.messages].reverse().find((message) => message.direction === "outbound")?.body ?? "";
+assert(String(quoteReply).includes("Public EZSolar selling price"), "AI quote must use the public EZSolar selling price");
+assert(!/discount|promo|group-buy|price match/i.test(String(quoteReply)), "AI quote must not offer a discount or promo");
+const discountAsk = await req("/api/whatsapp/sandbox/inbound", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    phone: "+60128880001",
+    name: "Phase One",
+    text: "Can you give me a discount or better price?",
+    entityId: "maggen",
+    segment: "Residential",
+  }),
+});
+const discountReply = [...discountAsk.messages].reverse().find((message) => message.direction === "outbound")?.body ?? "";
+assert(String(discountReply).toLowerCase().includes("consultant will follow up"), "discount request must hand off to a consultant");
+assert(discountAsk.conversation.discount_request === true, "discount request must flag the conversation");
+assert(discountAsk.conversation.flag_reason === "Discount request — human approval required", "discount flag text must match the CFO rule");
+assert(discountAsk.conversation.routed_to_sales_rep === true, "discount request must route to the assigned sales rep");
+assert(discountAsk.conversation.routed_to_management === true, "discount request must route to management");
+assert(discountAsk.conversation.sales_rep_id, "discount request must keep an assigned sales rep");
 
 const status = await req("/api/whatsapp/status");
 assert(status.whatsapp === "sandbox", "WhatsApp should stay in sandbox without secrets");
